@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Agni UAS — Firefighting Mission & Physics Simulator</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #f8fafc; --muted: #94a3b8; --accent: #0284c7; --accent-hi: #38bdf8;
+    --ok: #22c55e; --warn: #f97316; --bad: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+
+  /* Setup Screen */
+  #setup-screen { max-width: 1220px; margin: 0 auto; padding: 28px 20px; }
+  .brand-header { margin-bottom: 22px; }
+  .brand-header h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+  .brand-header p { color: var(--muted); margin-top: 6px; font-size: 14px; }
+  .setup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+  }
+  .card h2 { font-size: 15px; font-weight: 700; color: var(--accent-hi); margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+  .field select, .field input[type=range] {
+    width: 100%; background: #0f172a; color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 8px 10px; font-size: 13px;
+  }
+  .range-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--text); margin-bottom: 3px; }
+  .launch-btn {
+    margin-top: 20px; width: 100%; padding: 14px; font-size: 16px; font-weight: 700;
+    background: linear-gradient(135deg, #0284c7, #0369a1); color: #fff; border: none;
+    border-radius: 10px; cursor: pointer; transition: transform 0.1s;
+  }
+  .launch-btn:hover { background: linear-gradient(135deg, #0ea5e9, #0284c7); }
+
+  /* Simulator Workspace */
+  #sim-screen { display: none; height: 100vh; grid-template-columns: 310px 1fr; grid-template-rows: auto 1fr; }
+  #topbar {
+    grid-column: 1 / -1; background: #0b1120; border-bottom: 1px solid var(--border);
+    padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .kpi-strip { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+  .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 11px; }
+  .kpi .k-lbl { font-size: 10px; text-transform: uppercase; color: var(--muted); }
+  .kpi .k-val { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .kpi .k-val.ok { color: var(--ok); } .kpi .k-val.warn { color: var(--warn); } .kpi .k-val.bad { color: var(--bad); }
+
+  #sidebar {
+    background: #111827; border-right: 1px solid var(--border); padding: 14px; overflow-y: auto;
+  }
+  #sidebar h3 { font-size: 12px; text-transform: uppercase; color: var(--accent-hi); margin: 12px 0 8px; letter-spacing: 0.06em; }
+  #sidebar h3:first-child { margin-top: 0; }
+
+  #sim-container { position: relative; width: 100%; height: 100%; background: #87ceeb; overflow: hidden; outline: none; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* F1 HUD */
+  .hud-top {
+    position: absolute; top: 14px; left: 14px; right: 14px;
+    display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; gap: 10px;
+  }
+  .hud-panel {
+    background: rgba(15, 23, 42, 0.86); backdrop-filter: blur(8px);
+    border: 1.5px solid rgba(56, 189, 248, 0.45); border-radius: 10px;
+    padding: 9px 13px; pointer-events: auto; color: #f8fafc;
+  }
+  .phase-badge { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #38bdf8; }
+  .phase-title { font-size: 15px; font-weight: 800; margin-top: 2px; }
+  .hud-hint { font-size: 11px; color: #cbd5e1; margin-top: 3px; }
+  .hud-grid { display: grid; grid-template-columns: repeat(4, auto); gap: 8px 14px; }
+  .metric-label { font-size: 9px; text-transform: uppercase; color: #94a3b8; }
+  .metric-val { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .controls-bar {
+    position: absolute; bottom: 14px; left: 14px; right: 14px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; pointer-events: none;
+  }
+  .btn-group {
+    display: flex; gap: 5px; flex-wrap: wrap; align-items: center; pointer-events: auto;
+    background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(8px);
+    border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 10px; padding: 6px 8px;
+  }
+  button.ctrl {
+    background: #1e293b; color: #e2e8f0; border: 1px solid #475569;
+    border-radius: 6px; padding: 6px 10px; font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  button.ctrl:hover { background: #334155; }
+  button.ctrl.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  button.ctrl.danger { background: #dc2626; border-color: #f87171; color: #fff; }
+  button.ctrl.active { background: #f97316; border-color: #fb923c; color: #fff; }
+
+  .scrub-wrap { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; }
+  .scrub-wrap input { width: 110px; accent-color: #38bdf8; }
+
+  #crosshair {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 60px; height: 60px; border: 2px solid rgba(74, 222, 128, 0.85);
+    border-radius: 50%; pointer-events: none; display: none;
+  }
+  #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(74, 222, 128, 0.9); }
+  #crosshair::before { top: 50%; left: -10px; right: -10px; height: 2px; }
+  #crosshair::after { left: 50%; top: -10px; bottom: -10px; width: 2px; }
+
+  .thermal-active canvas { filter: grayscale(100%) contrast(190%) brightness(95%) sepia(100%) hue-rotate(195deg) saturate(260%); }
+  #thermal-hud {
+    position: absolute; top: 92px; left: 50%; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.88); border: 1.5px solid #f97316; color: #fed7aa;
+    padding: 4px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; pointer-events: none; display: none;
+  }
+  @media (max-width: 900px) {
+    #sim-screen { grid-template-columns: 1fr; grid-template-rows: auto auto 65vh; height: auto; }
+  }
+</style>
+</head>
+<body>
+
+<!-- PRE-SIMULATION SETUP SCREEN -->
+<div id="setup-screen">
+  <div class="brand-header">
+    <h1>Agni UAS — Standoff Firefighting Drone Simulator</h1>
+    <p>Configure your real-world drone hardware, Indian city weather, and target site before launching the 3D physics simulation.</p>
+  </div>
+
+  <div class="setup-grid">
+    <div class="card">
+      <h2>1. Drone Class & Mode</h2>
+      <div class="field">
+        <label>Platform Class</label>
+        <select id="s-drone-type">
+          <option value="Scout">Scout Thermal Recon (&lt;10 kg)</option>
+          <option value="Striker" selected>Striker Canister-Shooter (&lt;25 kg)</option>
+          <option value="Heavy">Heavy-Lift Suppression Octocopter (~28 kg)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Simulation Mode</label>
+        <select id="s-mode">
+          <option value="Auto" selected>Auto-Programmed Mission</option>
+          <option value="Manual">Manual Pilot Training (WASD + Space)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Target Site</label>
+        <select id="s-site">
+          <option value="HighRise" selected>High-Rise Housing Society</option>
+          <option value="Godown">Industrial Godown / Warehouse</option>
+          <option value="Transformer">Electrical / Transformer Yard</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Street Access</label>
+        <select id="s-access">
+          <option value="Tender" selected>Fire Tender Parked Outside</option>
+          <option value="Narrow">Narrow Lane (Portable Launch Pad)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Indian City & Weather</h2>
+      <div class="field">
+        <label>Preset Scenario</label>
+        <select id="s-scenario">
+          <option value="delhi" selected>Delhi NCR Peak Summer (45°C, 215m)</option>
+          <option value="bengaluru">Bengaluru Hot-High (38°C, 920m)</option>
+          <option value="mumbai">Mumbai Monsoon Coastal (32°C, 11 m/s wind)</option>
+          <option value="shimla">Himalayan Hill Town (24°C, 2000m)</option>
+        </select>
+      </div>
+      <div class="field">
+        <div class="range-row"><span>Ambient Temp (°C)</span><span id="lbl-temp">45°C</span></div>
+        <input type="range" id="s-temp" min="10" max="52" value="45" />
+      </div>
+      <div class="field">
+        <div class="range-row"><span>Altitude AMSL (m)</span><span id="lbl-alt">215 m</span></div>
+        <input type="range" id="s-alt" min="0" max="3000" step="25" value="215" />
+      </div>
+      <div class="field">
+        <div class="range-row"><span>Crosswind (m/s)</span><span id="lbl-wind">8.0 m/s</span></div>
+        <input type="range" id="s-wind" min="0" max="15" step="0.5" value="8" />
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. Real-World Hardware</h2>
+      <div class="field">
+        <label>Airframe</label>
+        <select id="s-frame"></select>
+      </div>
+      <div class="field">
+        <label>Motors</label>
+        <select id="s-motor"></select>
+      </div>
+      <div class="field">
+        <label>Battery Pack</label>
+        <select id="s-batt"></select>
+      </div>
+      <div class="field">
+        <label>Pneumatic Launcher & Canister</label>
+        <select id="s-launcher"></select>
+      </div>
+      <div class="field">
+        <div class="range-row"><span>Launcher Aim Angle (°)</span><span id="lbl-elev">8.0°</span></div>
+        <input type="range" id="s-elev" min="-5" max="20" step="0.5" value="8" />
+      </div>
+    </div>
+  </div>
+
+  <button class="launch-btn" id="btn-enter-sim">🚀 Launch 3D Simulation</button>
+</div>
+
+<!-- ACTIVE 3D SIMULATOR SCREEN -->
+<div id="sim-screen">
+  <div id="topbar">
+    <button class="ctrl" id="btn-back">← Change Drone / Site</button>
+    <div class="kpi-strip">
+      <div class="kpi"><div class="k-lbl">MTOW</div><div class="k-val" id="k-mtow">--</div></div>
+      <div class="kpi"><div class="k-lbl">DGCA Class</div><div class="k-val" id="k-dgca">--</div></div>
+      <div class="kpi"><div class="k-lbl">Hot-High TWR</div><div class="k-val" id="k-twr">--</div></div>
+      <div class="kpi"><div class="k-lbl">Endurance</div><div class="k-val" id="k-end">--</div></div>
+      <div class="kpi"><div class="k-lbl">Recoil Peak</div><div class="k-val" id="k-rec">--</div></div>
+      <div class="kpi"><div class="k-lbl">1-Motor-Out</div><div class="k-val" id="k-mfail">--</div></div>
+    </div>
+  </div>
+
+  <div id="sidebar">
+    <h3>Live Environment</h3>
+    <div class="field">
+      <div class="range-row"><span>Crosswind (m/s)</span><span id="l-wind">8.0</span></div>
+      <input type="range" id="live-wind" min="0" max="15" step="0.5" value="8" />
+    </div>
+    <div class="field">
+      <div class="range-row"><span>Ambient Temp (°C)</span><span id="l-temp">45</span></div>
+      <input type="range" id="live-temp" min="10" max="52" step="1" value="45" />
+    </div>
+    <div class="field">
+      <div class="range-row"><span>Standoff Distance (m)</span><span id="l-stand">18.0</span></div>
+      <input type="range" id="live-standoff" min="8" max="28" step="0.5" value="18" />
+    </div>
+    <div class="field">
+      <div class="range-row"><span>Aim Angle (°)</span><span id="l-elev">8.0</span></div>
+      <input type="range" id="live-elev" min="-5" max="20" step="0.5" value="8" />
+    </div>
+
+    <h3>Swap Real Parts Live</h3>
+    <div class="field"><label>Airframe</label><select id="live-frame"></select></div>
+    <div class="field"><label>Motors</label><select id="live-motor"></select></div>
+    <div class="field"><label>Battery</label><select id="live-batt"></select></div>
+    <div class="field"><label>Launcher</label><select id="live-launcher"></select></div>
+    <div class="field">
+      <div class="range-row"><span>Muzzle Velocity (m/s)</span><span id="l-mv">26</span></div>
+      <input type="range" id="live-mv" min="15" max="42" step="1" value="26" />
+    </div>
+    <div class="field">
+      <div class="range-row"><span>Barrel CG Offset Z (cm)</span><span id="l-cgz">8</span></div>
+      <input type="range" id="live-cgz" min="0" max="30" step="1" value="8" />
+    </div>
+  </div>
+
+  <div id="sim-container" tabindex="0">
+    <div id="crosshair"></div>
+    <div id="thermal-hud">THERMAL IR CAM | HOTSPOT: 640°C | SMOKE PENETRATION ACTIVE</div>
+
+    <div class="hud-top">
+      <div class="hud-panel">
+        <div class="phase-badge" id="hud-scenario">SCENARIO</div>
+        <div class="phase-title" id="hud-phase">READY ON FIRE TENDER</div>
+        <div class="hud-hint" id="hud-hint">Drag to rotate 360° • Scroll to zoom</div>
+      </div>
+      <div class="hud-panel">
+        <div class="hud-grid">
+          <div><div class="metric-label">Altitude</div><div class="metric-val" id="m-alt">2.4 m</div></div>
+          <div><div class="metric-label">Standoff</div><div class="metric-val" id="m-standoff">-- m</div></div>
+          <div><div class="metric-label">Pitch / Roll</div><div class="metric-val" id="m-pitch">0.0° / 0.0°</div></div>
+          <div><div class="metric-label">Rounds</div><div class="metric-val" id="m-rounds">4</div></div>
+          <div><div class="metric-label">Crosswind</div><div class="metric-val" id="m-wind">8.0 m/s</div></div>
+          <div><div class="metric-label">Aim Elev</div><div class="metric-val" id="m-elev">8.0°</div></div>
+          <div><div class="metric-label">Battery</div><div class="metric-val" id="m-volt">43.3 V</div></div>
+          <div><div class="metric-label">Fire State</div><div class="metric-val" id="m-fire">ACTIVE</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <div class="btn-group">
+        <button id="btn-play" class="ctrl primary">▶ Start Mission</button>
+        <button id="btn-fire" class="ctrl danger" style="display:none;">🔥 Fire (Space)</button>
+        <button id="btn-reset" class="ctrl">↺ Reset</button>
+        <button class="ctrl spd-btn" data-spd="0.25">0.25×</button>
+        <button class="ctrl spd-btn" data-spd="0.5">0.5×</button>
+        <button class="ctrl spd-btn active" data-spd="1">1×</button>
+        <button class="ctrl spd-btn" data-spd="2">2×</button>
+        <button class="ctrl spd-btn" data-spd="4">4×</button>
+        <div class="scrub-wrap" id="scrub-wrap">
+          <input id="time-scrubber" type="range" min="0" max="16.5" step="0.05" value="0" />
+          <span id="scrub-label">0.0s</span>
+        </div>
+      </div>
+      <div class="btn-group">
+        <button class="ctrl cam-btn" data-cam="free">Free 360°</button>
+        <button class="ctrl cam-btn active" data-cam="chase">Chase Cam</button>
+        <button class="ctrl cam-btn" data-cam="side">Side View</button>
+        <button class="ctrl cam-btn" data-cam="truck">Fire Truck</button>
+        <button class="ctrl cam-btn" data-cam="top">Top-Down</button>
+        <button class="ctrl cam-btn" data-cam="fpv">Aim FPV</button>
+        <button class="ctrl cam-btn" data-cam="thermal">Thermal IR</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// --- Component Catalog (Matches catalog.yaml) ---
+const CATALOG = {
+  frames: [
+    { id: 'quad800', name: '800mm Carbon Quad (4-Rotor)', rotors: 4, wb: 0.80, mass: 1.95, maxM: 12.0 },
+    { id: 'hex1100', name: '1100mm Carbon Hex (6-Rotor)', rotors: 6, wb: 1.10, mass: 3.40, maxM: 25.0 },
+    { id: 'octo1250', name: '1250mm Carbon Octo (8-Rotor)', rotors: 8, wb: 1.25, mass: 4.30, maxM: 32.0 },
+  ],
+  motors: [
+    { id: 'm6010', name: '6010 130KV Recon (22")', mass: 0.217, thrustN: 44.1, eff: 12.1 },
+    { id: 'u8ii', name: 'U8 II 100KV (28")', mass: 0.323, thrustN: 72.6, eff: 11.2 },
+    { id: 'm8108', name: '8108 100KV Industrial (29")', mass: 0.353, thrustN: 78.5, eff: 10.8 },
+    { id: 'm9012', name: '9012 80KV Heavy (32")', mass: 0.495, thrustN: 103.0, eff: 10.1 },
+  ],
+  batteries: [
+    { id: 'b16', name: '12S 16Ah Li-Ion (3.05 kg)', mass: 3.05, wh: 710.4, vNom: 44.4, rInt: 0.030 },
+    { id: 'b22', name: '12S 22Ah Semi-Solid (4.10 kg)', mass: 4.10, wh: 976.8, vNom: 44.4, rInt: 0.024 },
+    { id: 'b30', name: '12S 30Ah Heavy LiPo (6.20 kg)', mass: 6.20, wh: 1332.0, vNom: 44.4, rInt: 0.016 },
+  ],
+  launchers: [
+    { id: 'l4', name: '4-Shot HPA Launcher (26 m/s)', mass: 2.60, rounds: 4, mv: 26.0, len: 0.45, cgZ: 0.08 },
+    { id: 'l6', name: '6-Shot High-P N2 (34 m/s)', mass: 3.45, rounds: 6, mv: 34.0, len: 0.55, cgZ: 0.10 },
+  ],
+  presets: {
+    delhi: { name: 'Delhi NCR Summer', temp: 45, alt: 215, wind: 8.0, targetH: 32.0 },
+    bengaluru: { name: 'Bengaluru Hot-High', temp: 38, alt: 920, wind: 6.5, targetH: 20.0 },
+    mumbai: { name: 'Mumbai Monsoon', temp: 32, alt: 14, wind: 11.0, targetH: 45.0 },
+    shimla: { name: 'Himalayan Hill Town', temp: 24, alt: 2000, wind: 9.0, targetH: 25.0 },
+  }
+};
+
+function fillSelect(id, items, defIdx = 0) {
+  const el = document.getElementById(id);
+  el.innerHTML = items.map((x, i) => `<option value="${x.id}" ${i === defIdx ? 'selected' : ''}>${x.name}</option>`).join('');
+}
+fillSelect('s-frame', CATALOG.frames, 1);
+fillSelect('s-motor', CATALOG.motors, 2);
+fillSelect('s-batt', CATALOG.batteries, 1);
+fillSelect('s-launcher', CATALOG.launchers, 0);
+fillSelect('live-frame', CATALOG.frames, 1);
+fillSelect('live-motor', CATALOG.motors, 2);
+fillSelect('live-batt', CATALOG.batteries, 1);
+fillSelect('live-launcher', CATALOG.launchers, 0);
+
+// Setup Screen Listeners
+for (const [inp, lbl, suf] of [
+  ['s-temp', 'lbl-temp', '°C'], ['s-alt', 'lbl-alt', ' m'], ['s-wind', 'lbl-wind', ' m/s'], ['s-elev', 'lbl-elev', '°']
+]) {
+  document.getElementById(inp).addEventListener('input', e => {
+    document.getElementById(lbl).textContent = e.target.value + suf;
+  });
+}
+document.getElementById('s-scenario').addEventListener('change', e => {
+  const p = CATALOG.presets[e.target.value];
+  document.getElementById('s-temp').value = p.temp; document.getElementById('lbl-temp').textContent = p.temp + '°C';
+  document.getElementById('s-alt').value = p.alt; document.getElementById('lbl-alt').textContent = p.alt + ' m';
+  document.getElementById('s-wind').value = p.wind; document.getElementById('lbl-wind').textContent = p.wind + ' m/s';
+});
+
+// --- Physics Engine (JS Mirror of Python Core) ---
+function computePhysics(cfg) {
+  const frame = CATALOG.frames.find(f => f.id === cfg.frameId);
+  const motor = CATALOG.motors.find(m => m.id === cfg.motorId);
+  const batt = CATALOG.batteries.find(b => b.id === cfg.battId);
+  const launcher = CATALOG.launchers.find(l => l.id === cfg.launcherId);
+  const hasLauncher = cfg.droneType !== 'Scout';
+  const rounds = hasLauncher ? launcher.rounds : 0;
+  const canisterMass = 1.50;
+
+  const dryMass = frame.mass + frame.rotors * motor.mass + batt.mass + (hasLauncher ? launcher.mass : 0) + 1.35;
+  const mtow = dryMass + rounds * canisterMass;
+
+  // Atmospheric density (ISA + temperature)
+  const pAlt = 101325 * Math.pow(1 - (0.0065 * cfg.alt) / 288.15, 9.80665 / (287.058 * 0.0065));
+  const rho = pAlt / (287.058 * (cfg.temp + 273.15));
+  const rhoRatio = rho / 1.225;
+
+  const availThrust = frame.rotors * motor.thrustN * rhoRatio;
+  const twr = availThrust / (mtow * 9.80665);
+  const mOutTwr = frame.rotors >= 6 ? ((frame.rotors - 1) / frame.rotors) * twr : 0;
+  const mOutSafe = frame.rotors >= 6 && mOutTwr >= 1.15;
+
+  const hoverEff = motor.eff * Math.sqrt(rhoRatio);
+  const hoverW = (mtow * 1000) / hoverEff + 55.0;
+  const disc = batt.vNom * batt.vNom - 4 * batt.rInt * hoverW;
+  const hoverI = disc > 0 ? (batt.vNom - Math.sqrt(disc)) / (2 * batt.rInt) : hoverW / batt.vNom;
+  const vLoad = batt.vNom - hoverI * batt.rInt;
+  const endurance = ((batt.wh * 0.80) / (hoverW + hoverI * hoverI * batt.rInt)) * 60;
+
+  // Ballistics (3-DOF cylindrical crossflow)
+  const dt = 0.01;
+  const areaF = Math.PI * 0.055 * 0.055;
+  const areaS = 0.11 * 0.26;
+  const elevR = THREE.MathUtils.degToRad(cfg.elev);
+  let x = 0, y = 0, z = 0;
+  let vx = cfg.mv * Math.cos(elevR), vy = 0, vz = cfg.mv * Math.sin(elevR);
+  const traj = { t: [0], x: [0], y: [0], z: [0] };
+  let t = 0;
+  while (x < cfg.standoff && t < 3.0) {
+    const vzAir = x < 1.2 ? -6.5 : 0;
+    const vrx = vx, vry = vy - cfg.wind, vrz = vz - vzAir;
+    const ax = -(0.5 * rho * 0.47 * areaF * Math.abs(vrx) * vrx) / canisterMass;
+    const ay = -(0.5 * rho * 1.15 * areaS * Math.abs(vry) * vry) / canisterMass;
+    const az = -9.80665 - (0.5 * rho * 1.15 * areaS * Math.abs(vrz) * vrz) / canisterMass;
+    vx += ax * dt; vy += ay * dt; vz += az * dt;
+    x += vx * dt; y += vy * dt; z += vz * dt;
+    t += dt;
+    traj.t.push(t); traj.x.push(x); traj.y.push(y); traj.z.push(z);
+  }
+  const hit = Math.abs(y) <= 0.5 && Math.abs(z) <= 0.5;
+
+  // Recoil recovery
+  const mAfter = Math.max(dryMass, mtow - canisterMass);
+  const Iyy = Math.max(0.35, 0.25 * mAfter * Math.pow(frame.wb / 2, 2));
+  const pulseS = Math.max(0.02, launcher.len / (0.5 * cfg.mv));
+  const fRec = (canisterMass * cfg.mv) / pulseS;
+  const mRec = fRec * (cfg.cgZ / 100);
+  const maxCtrl = 0.35 * Math.max(10, (twr - 1) * mAfter * 9.80665) * (frame.wb / 2);
+  let rx = 0, rvx = 0, th = 0, rq = 0;
+  const rec = { t: [0], pitch: [0], drift: [0] };
+  let peakPitch = 0;
+  for (let i = 1; i <= 400; i++) {
+    const ti = i * 0.01;
+    const extF = ti <= pulseS ? -fRec : 0;
+    const extM = ti <= pulseS ? mRec : 0;
+    const thCmd = THREE.MathUtils.clamp(0.9 * rx + 1.8 * rvx, -0.35, 0.35);
+    const tau = THREE.MathUtils.clamp(24 * Iyy * (thCmd - th) - 8 * Iyy * rq, -maxCtrl, maxCtrl);
+    const rax = (extF - mAfter * 9.80665 * Math.sin(th) - 0.8 * rvx) / mAfter;
+    const raq = (extM + tau) / Iyy;
+    rvx += rax * 0.01; rx += rvx * 0.01;
+    rq += raq * 0.01; th += rq * 0.01;
+    const pDeg = THREE.MathUtils.radToDeg(th);
+    if (Math.abs(pDeg) > peakPitch) peakPitch = Math.abs(pDeg);
+    rec.t.push(ti); rec.pitch.push(pDeg); rec.drift.push(rx);
+  }
+
+  const rollTrim = THREE.MathUtils.radToDeg(Math.atan(0.018 * cfg.wind * (1 + 0.04 * Math.abs(cfg.wind))));
+
+  return {
+    frame, rounds, hasLauncher, mtow, dgcaSmall: mtow <= 25, twr, mOutTwr, mOutSafe,
+    endurance, vLoad, peakPitch, rollTrim, traj, rec, hit, flightTime: t
+  };
+}
+
+// --- Three.js Scene ---
+let SIM = null;
+let scene, camera, renderer, controls, uav, rotors = [], barrelGroup, canisterMesh, trajLine, aimLine, aerosolCloud;
+let fireLight, fireParticles = [], smokeParticles = [], windStreaks = [], lightBarRed, lightBarBlue;
+let truck, portablePad, buildingGroup, fireWindowPos = new THREE.Vector3(18, 32, 0), fireWinMat;
+let camMode = 'chase', missionRunning = false, missionTime = 0, simSpeed = 1, fireIntensity = 1, roundsLeft = 4;
+let keys = {}, manPos = new THREE.Vector3(0, 2.38, -1.2), manVel = new THREE.Vector3(), activeShots = [], manRecoilT = 99;
+let prevUx = 0, prevUy = 2.38, prevUz = -1.2, threeInit = false;
+
+function initThree() {
+  if (threeInit) return;
+  threeInit = true;
+  const container = document.getElementById('sim-container');
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87ceeb);
+  scene.fog = new THREE.Fog(0xbfe6f7, 75, 240);
+
+  camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 400);
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  container.insertBefore(renderer.domElement, container.firstChild);
+
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.maxPolarAngle = Math.PI * 0.495;
+  controls.addEventListener('start', () => {
+    if (camMode !== 'free') {
+      camMode = 'free';
+      document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('active', b.dataset.cam === 'free'));
+      document.getElementById('crosshair').style.display = 'none';
+      document.getElementById('thermal-hud').style.display = 'none';
+      container.classList.remove('thermal-active');
+    }
+  });
+
+  scene.add(new THREE.HemisphereLight(0xf0f9ff, 0x65a30d, 1.15));
+  const sun = new THREE.DirectionalLight(0xfffbeb, 1.65);
+  sun.position.set(-30, 55, 28); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  scene.add(sun);
+
+  // Ground, Road, Sidewalk, Trees, Clouds
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshToonMaterial({ color: 0x65a30d }));
+  grass.rotation.x = -Math.PI / 2; grass.receiveShadow = true; scene.add(grass);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(14, 240), new THREE.MeshToonMaterial({ color: 0x334155 }));
+  road.rotation.x = -Math.PI / 2; road.position.set(-1, 0.02, 0); road.receiveShadow = true; scene.add(road);
+  const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(6, 0.18, 240), new THREE.MeshToonMaterial({ color: 0xcbd5e1 }));
+  sidewalk.position.set(9, 0.09, 0); sidewalk.receiveShadow = true; scene.add(sidewalk);
+  for (let z = -80; z <= 80; z += 8) {
+    const st = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 3.6), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+    st.rotation.x = -Math.PI / 2; st.position.set(-1, 0.03, z); scene.add(st);
+  }
+  for (const tz of [-22, -12, 12, 22]) {
+    const tg = new THREE.Group();
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 2.2, 8), new THREE.MeshToonMaterial({ color: 0x78350f }));
+    tr.position.y = 1.1; tg.add(tr);
+    const lf = new THREE.Mesh(new THREE.SphereGeometry(1.7, 10, 10), new THREE.MeshToonMaterial({ color: 0x16a34a }));
+    lf.position.y = 3.1; tg.add(lf);
+    tg.position.set(-11, 0, tz); scene.add(tg);
+  }
+
+  // 11kV Power Lines & Poles
+  for (const pz of [-18, 18]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 8.2, 10), new THREE.MeshToonMaterial({ color: 0x475569 }));
+    pole.position.set(5.5, 4.1, pz); scene.add(pole);
+  }
+  for (const wx of [-0.5, 0, 0.5]) {
+    const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 36, 6), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+    wire.rotation.x = Math.PI / 2; wire.position.set(5.5 + wx, 7.4, 0); scene.add(wire);
+  }
+  for (const mz of [-8, 0, 8]) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+    b.position.set(5.5, 7.4, mz); scene.add(b);
+  }
+
+  // Fire Tender & Portable Pad
+  truck = new THREE.Group();
+  const tb = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.6, 6.8), new THREE.MeshToonMaterial({ color: 0xef4444 }));
+  tb.position.set(0, 1.3, 0); tb.castShadow = true; truck.add(tb);
+  const tc = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.4, 2.1), new THREE.MeshToonMaterial({ color: 0xdc2626 }));
+  tc.position.set(0, 1.9, 2.3); truck.add(tc);
+  const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.14, 24), new THREE.MeshToonMaterial({ color: 0xfacc15 }));
+  lp.position.set(0, 2.16, -1.2); truck.add(lp);
+  lightBarRed = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.2, 0.32), new THREE.MeshBasicMaterial({ color: 0xff0000 }));
+  lightBarRed.position.set(-0.5, 2.7, 2.5); truck.add(lightBarRed);
+  lightBarBlue = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.2, 0.32), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
+  lightBarBlue.position.set(0.5, 2.7, 2.5); truck.add(lightBarBlue);
+  scene.add(truck);
+
+  portablePad = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.14, 24), new THREE.MeshToonMaterial({ color: 0xfacc15 }));
+  portablePad.position.set(0, 0.08, -1.2); scene.add(portablePad);
+
+  buildingGroup = new THREE.Group();
+  scene.add(buildingGroup);
+
+  fireWinMat = new THREE.MeshStandardMaterial({ color: 0xff5722, emissive: 0xff3d00, emissiveIntensity: 2.0 });
+  fireLight = new THREE.PointLight(0xff6d00, 14, 20); scene.add(fireLight);
+
+  const flameGeo = new THREE.SphereGeometry(0.32, 8, 8);
+  for (let i = 0; i < 40; i++) {
+    const m = new THREE.Mesh(flameGeo, new THREE.MeshBasicMaterial({ color: i % 2 ? 0xfacc15 : 0xff5722, transparent: true, opacity: 0.9 }));
+    m.userData = { offset: Math.random() * 10, speed: 1.6 + Math.random() * 2.2 };
+    scene.add(m); fireParticles.push(m);
+  }
+  const smokeGeo = new THREE.SphereGeometry(0.65, 8, 8);
+  for (let i = 0; i < 50; i++) {
+    const s = new THREE.Mesh(smokeGeo, new THREE.MeshBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.6 }));
+    s.userData = { offset: Math.random() * 10, speed: 0.65 + Math.random() * 0.75, swirl: Math.random() * 6.28 };
+    scene.add(s); smokeParticles.push(s);
+  }
+  const streakGeo = new THREE.BoxGeometry(0.06, 0.06, 2.4);
+  const streakMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.38 });
+  for (let i = 0; i < 22; i++) {
+    const ws = new THREE.Mesh(streakGeo, streakMat);
+    ws.userData = { x: -4 + Math.random() * 22, y: 4 + Math.random() * 34, z: -14 + Math.random() * 28 };
+    scene.add(ws); windStreaks.push(ws);
+  }
+
+  aerosolCloud = new THREE.Mesh(new THREE.SphereGeometry(1.7, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }));
+  scene.add(aerosolCloud);
+
+  uav = new THREE.Group();
+  scene.add(uav);
+
+  canisterMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.26, 12), new THREE.MeshToonMaterial({ color: 0xdc2626 }));
+  canisterMesh.rotation.z = Math.PI / 2; canisterMesh.visible = false; scene.add(canisterMesh);
+
+  trajLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xfacc15 }));
+  trajLine.visible = false; scene.add(trajLine);
+  aimLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x16a34a }));
+  aimLine.visible = false; scene.add(aimLine);
+
+  window.addEventListener('resize', () => {
+    camera.aspect = container.clientWidth / container.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(container.clientWidth, container.clientHeight);
+  });
+  animate();
+}
+
+function rebuildDynamicScene() {
+  const isNarrow = SIM.access === 'Narrow';
+  truck.visible = !isNarrow;
+  portablePad.visible = isNarrow;
+
+  // Rebuild building
+  while (buildingGroup.children.length) buildingGroup.remove(buildingGroup.children[0]);
+  const fx = SIM.standoff;
+  if (SIM.site === 'Godown') {
+    const shed = new THREE.Mesh(new THREE.BoxGeometry(20, 12, 28), new THREE.MeshToonMaterial({ color: 0x94a3b8 }));
+    shed.position.set(fx + 10, 6, 0); buildingGroup.add(shed);
+    const bay = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4.5, 5), fireWinMat);
+    bay.position.set(fx - 0.05, 5, 0); buildingGroup.add(bay);
+    fireWindowPos.set(fx - 0.1, 5, 0);
+  } else if (SIM.site === 'Transformer') {
+    for (const tz of [-5, 0, 5]) {
+      const tx = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.4, 2.8), tz === 0 ? fireWinMat : new THREE.MeshToonMaterial({ color: 0x475569 }));
+      tx.position.set(fx + 2.5, 1.7, tz); buildingGroup.add(tx);
+    }
+    fireWindowPos.set(fx + 1.0, 3.2, 0);
+  } else {
+    const bh = Math.max(36, SIM.targetH + 14);
+    const bMesh = new THREE.Mesh(new THREE.BoxGeometry(14, bh, 22), new THREE.MeshToonMaterial({ color: 0xf1f5f9 }));
+    bMesh.position.set(fx + 7, bh / 2, 0); buildingGroup.add(bMesh);
+    const balcMat = new THREE.MeshToonMaterial({ color: 0xe2e8f0 });
+    const glassMat = new THREE.MeshToonMaterial({ color: 0x38bdf8 });
+    for (let fy = 3.5; fy < bh - 2; fy += 3.6) {
+      for (const bz of [-5.6, 5.6]) {
+        const balc = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 3.6), balcMat);
+        balc.position.set(fx - 0.55, fy - 0.85, bz); buildingGroup.add(balc);
+      }
+      for (let fz = -7.5; fz <= 7.5; fz += 3.75) {
+        const isF = Math.abs(fy - SIM.targetH) < 2.0 && Math.abs(fz) < 1.0;
+        const w = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.8, 2.2), isF ? fireWinMat : glassMat);
+        w.position.set(fx - 0.05, fy, fz); buildingGroup.add(w);
+        if (isF) fireWindowPos.set(fx - 0.1, fy, fz);
+      }
+    }
+  }
+  fireLight.position.copy(fireWindowPos).add(new THREE.Vector3(-1, 0.3, 0));
+  aerosolCloud.position.copy(fireWindowPos);
+
+  // Rebuild UAV rotors
+  while (uav.children.length) uav.remove(uav.children[0]);
+  rotors = [];
+  uav.add(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.2, 12), new THREE.MeshToonMaterial({ color: 0x0f172a })));
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshToonMaterial({ color: 0xf97316 }));
+  cap.position.y = 0.08; uav.add(cap);
+  barrelGroup = new THREE.Group(); barrelGroup.position.set(0, -0.1, 0);
+  if (SIM.phys.hasLauncher) {
+    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.68, 12), new THREE.MeshToonMaterial({ color: 0xea580c }));
+    br.rotation.z = Math.PI / 2; br.position.set(0.26, 0, 0); barrelGroup.add(br);
+  }
+  barrelGroup.rotation.z = THREE.MathUtils.degToRad(SIM.elev);
+  uav.add(barrelGroup);
+  const armR = SIM.phys.frame.wb / 2;
+  for (let i = 0; i < SIM.phys.frame.rotors; i++) {
+    const a = (i / SIM.phys.frame.rotors) * Math.PI * 2;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(armR, 0.045, 0.055), new THREE.MeshToonMaterial({ color: 0x334155 }));
+    arm.position.set(Math.cos(a) * armR * 0.5, 0.03, Math.sin(a) * armR * 0.5); arm.rotation.y = -a; uav.add(arm);
+    const rot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.02, 16), new THREE.MeshBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.45 }));
+    rot.position.set(Math.cos(a) * armR, 0.09, Math.sin(a) * armR); uav.add(rot); rotors.push(rot);
+  }
+  const pts = SIM.phys.traj.x.map((x, i) => new THREE.Vector3(x, fireWindowPos.y + SIM.phys.traj.z[i], SIM.phys.traj.y[i]));
+  trajLine.geometry.dispose();
+  trajLine.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+}
+
+function snapCam(mode) {
+  const ux = uav.position.x, uy = uav.position.y, uz = uav.position.z, fx = SIM.standoff;
+  if (mode === 'chase') { camera.position.set(ux - 9.5, uy + 3.8, uz + 8.5); controls.target.set((ux + fx) * 0.45, uy, 0); }
+  else if (mode === 'side') { camera.position.set(fx * 0.45, Math.max(12, uy * 0.65), 32); controls.target.set(fx * 0.5, uy * 0.6, 0); }
+  else if (mode === 'truck') { camera.position.set(-6.5, 3.6, 7.5); controls.target.set(ux + 5, uy * 0.7, 0); }
+  else if (mode === 'top') { camera.position.set(fx * 0.45, 58, 0.1); controls.target.set(fx * 0.45, 0, 0); }
+  else if (mode === 'fpv' || mode === 'thermal') { camera.position.set(ux + 0.4, uy - 0.15, uz); controls.target.copy(fireWindowPos); }
+  controls.update();
+}
+
+function interp(tArr, vArr, t) {
+  if (t <= tArr[0]) return vArr[0];
+  if (t >= tArr[tArr.length - 1]) return vArr[vArr.length - 1];
+  for (let i = 0; i < tArr.length - 1; i++) {
+    if (t >= tArr[i] && t <= tArr[i + 1]) {
+      return vArr[i] + ((t - tArr[i]) / (tArr[i + 1] - tArr[i])) * (vArr[i + 1] - vArr[i]);
+    }
+  }
+  return vArr[vArr.length - 1];
+}
+
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  if (!SIM) return;
+  const rawDt = Math.min(clock.getDelta(), 0.05);
+  const dt = rawDt * simSpeed;
+  const elapsed = clock.elapsedTime;
+
+  lightBarRed.material.color.setHex(Math.sin(elapsed * 12) > 0 ? 0xff0000 : 0x7f1d1d);
+  lightBarBlue.material.color.setHex(Math.sin(elapsed * 12) < 0 ? 0x2563eb : 0x1e3a8a);
+
+  fireLight.intensity = 14 * fireIntensity * (0.85 + 0.15 * Math.sin(elapsed * 18));
+  fireParticles.forEach(p => {
+    const cyc = ((elapsed * p.userData.speed + p.userData.offset) % 1.0);
+    p.position.set(fireWindowPos.x - 0.25, fireWindowPos.y - 0.4 + cyc * 2.4 * fireIntensity, fireWindowPos.z + cyc * SIM.wind * 0.22);
+    p.scale.setScalar(Math.max(0.01, (1 - cyc) * fireIntensity));
+    p.visible = fireIntensity > 0.05;
+  });
+  smokeParticles.forEach(s => {
+    const cyc = ((elapsed * s.userData.speed * 0.55 + s.userData.offset) % 1.0);
+    s.position.set(fireWindowPos.x - 0.4, fireWindowPos.y + 0.6 + cyc * 9.5, fireWindowPos.z + cyc * 2.2 * SIM.wind * 1.05);
+    s.scale.setScalar((0.55 + cyc * 2.3) * (0.35 + 0.65 * fireIntensity));
+    s.material.opacity = 0.58 * (1 - cyc) * (0.3 + 0.7 * fireIntensity);
+  });
+  windStreaks.forEach(ws => {
+    ws.visible = Math.abs(SIM.wind) > 0.4;
+    ws.userData.z += SIM.wind * dt * 1.4;
+    if (ws.userData.z > 16) ws.userData.z = -16;
+    ws.position.set(ws.userData.x, ws.userData.y, ws.userData.z);
+  });
+
+  const baseAlt = SIM.access === 'Narrow' ? 0.25 : 2.38;
+  let ux = 0, uy = baseAlt, uz = -1.2, pitchDeg = 0, rollDeg = 0, phaseLabel = 'READY FOR LAUNCH';
+  const gustRoll = (0.35 + 0.2 * Math.abs(SIM.wind)) * Math.sin(elapsed * 3.1);
+  const rollTrim = SIM.phys.rollTrim;
+
+  if (SIM.mode === 'Manual') {
+    if (missionRunning) {
+      let ax = 0, ay = 0, az = 0;
+      if (keys['KeyW']) ax += 14; if (keys['KeyS']) ax -= 14;
+      if (keys['KeyA']) az -= 14; if (keys['KeyD']) az += 14;
+      if (keys['KeyQ']) ay += 11; if (keys['KeyE']) ay -= 11;
+      manVel.x = (manVel.x + ax * dt) * 0.92; manVel.y = (manVel.y + ay * dt) * 0.90; manVel.z = (manVel.z + az * dt) * 0.92;
+      manPos.addScaledVector(manVel, dt);
+      manPos.y = Math.max(baseAlt, Math.min(60, manPos.y));
+      manPos.x = Math.max(-25, Math.min(SIM.standoff - 2.5, manPos.x));
+      manRecoilT += dt;
+      const recP = manRecoilT < 4.0 ? interp(SIM.phys.rec.t, SIM.phys.rec.pitch, manRecoilT) : 0;
+      ux = manPos.x; uy = manPos.y; uz = manPos.z;
+      rollDeg = rollTrim + gustRoll + manVel.z * 1.4;
+      pitchDeg = -manVel.x * 1.4 + recP;
+      phaseLabel = 'MANUAL PILOT TRAINING';
+      for (const s of activeShots) {
+        s.age += dt; s.vel.y -= 9.81 * dt; s.vel.z += -0.014 * Math.abs(s.vel.z - SIM.wind) * (s.vel.z - SIM.wind) * dt;
+        s.pos.addScaledVector(s.vel, dt); canisterMesh.visible = true; canisterMesh.position.copy(s.pos);
+        if (s.pos.distanceTo(fireWindowPos) < 1.8) {
+          fireIntensity = Math.max(0.08, fireIntensity - 0.45); aerosolCloud.material.opacity = 0.75; s.age = 99;
+          document.getElementById('m-fire').textContent = 'SUPPRESSED';
+        }
+      }
+      activeShots = activeShots.filter(s => s.age < 4.0 && s.pos.y > 0);
+      if (!activeShots.length) canisterMesh.visible = false;
+    }
+  } else {
+    if (missionRunning) {
+      missionTime = Math.min(16.5, missionTime + dt);
+      if (missionTime >= 16.5) { missionRunning = false; document.getElementById('btn-play').textContent = '▶ Replay'; }
+    }
+    document.getElementById('time-scrubber').value = missionTime.toFixed(2);
+    document.getElementById('scrub-label').textContent = `${missionTime.toFixed(1)}s`;
+
+    if (missionTime > 0 && missionTime <= 3.0) {
+      const p = missionTime / 3.0, sm = p * p * (3 - 2 * p);
+      uy = baseAlt + sm * 8.0; uz = -1.2 * (1 - sm); rollDeg = sm * (rollTrim + gustRoll);
+      phaseLabel = '1/6: LAUNCHING';
+    } else if (missionTime > 3.0 && missionTime <= 6.5) {
+      const p = (missionTime - 3.0) / 3.5, sm = p * p * (3 - 2 * p);
+      uy = baseAlt + 8.0 + sm * (fireWindowPos.y - (baseAlt + 8.0));
+      uz = Math.sin(p * Math.PI) * SIM.wind * 0.18;
+      rollDeg = rollTrim + gustRoll * 1.4; pitchDeg = -4 * Math.sin(p * Math.PI);
+      phaseLabel = '2/6: CLIMBING IN CROSSWIND';
+    } else if (missionTime > 6.5 && missionTime <= 9.5) {
+      const p = (missionTime - 6.5) / 3.0;
+      uy = fireWindowPos.y; uz = (1 - p) * SIM.wind * 0.1 * Math.sin(elapsed * 1.8);
+      rollDeg = rollTrim + gustRoll;
+      aimLine.visible = true; aimLine.geometry.setFromPoints([new THREE.Vector3(ux, uy, uz), fireWindowPos]);
+      phaseLabel = '3/6: THERMAL LOCK & WIND HOLD';
+    } else if (missionTime > 9.5 && missionTime <= 13.8) {
+      const ts = missionTime - 9.5;
+      aimLine.visible = ts < 0.25;
+      ux = interp(SIM.phys.rec.t, SIM.phys.rec.drift, ts);
+      uy = fireWindowPos.y;
+      pitchDeg = interp(SIM.phys.rec.t, SIM.phys.rec.pitch, ts);
+      rollDeg = rollTrim + gustRoll;
+      if (ts <= SIM.phys.flightTime && SIM.phys.hasLauncher) {
+        canisterMesh.visible = true; trajLine.visible = true;
+        canisterMesh.position.set(
+          interp(SIM.phys.traj.t, SIM.phys.traj.x, ts),
+          fireWindowPos.y + interp(SIM.phys.traj.t, SIM.phys.traj.z, ts),
+          interp(SIM.phys.traj.t, SIM.phys.traj.y, ts)
+        );
+        phaseLabel = '4/6: LAUNCH & RECOIL RECOVERY';
+      } else {
+        canisterMesh.visible = false;
+        if (SIM.phys.hit) {
+          fireIntensity = Math.max(0.08, 1 - (ts - SIM.phys.flightTime) * 0.45);
+          aerosolCloud.material.opacity = 0.7;
+          document.getElementById('m-fire').textContent = 'SUPPRESSED';
+          phaseLabel = '5/6: TARGET HIT — SUPPRESSED';
+        } else { phaseLabel = '5/6: MISSED — ADJUST AIM'; }
+      }
+    } else if (missionTime > 13.8) {
+      const p = (missionTime - 13.8) / 2.7, sm = p * p * (3 - 2 * p);
+      uy = fireWindowPos.y * (1 - sm) + baseAlt * sm; uz = -1.2 * sm;
+      aimLine.visible = false; phaseLabel = '6/6: AUTO-RTL TO PAD';
+    }
+  }
+
+  uav.position.set(ux, uy, uz);
+  uav.rotation.x = -THREE.MathUtils.degToRad(rollDeg);
+  uav.rotation.z = THREE.MathUtils.degToRad(pitchDeg);
+  const dux = ux - prevUx, duy = uy - prevUy, duz = uz - prevUz;
+  prevUx = ux; prevUy = uy; prevUz = uz;
+  rotors.forEach(r => r.rotation.y += (missionRunning || missionTime > 0) ? 0.55 : 0.04);
+
+  document.getElementById('hud-phase').textContent = phaseLabel;
+  document.getElementById('m-alt').textContent = `${uy.toFixed(1)} m`;
+  document.getElementById('m-standoff').textContent = `${(SIM.standoff - ux).toFixed(1)} m`;
+  document.getElementById('m-pitch').textContent = `${pitchDeg.toFixed(1)}° / ${rollDeg.toFixed(1)}°`;
+
+  if (camMode === 'chase') {
+    camera.position.x += dux; camera.position.y += duy; camera.position.z += duz;
+    controls.target.x += dux; controls.target.y += duy; controls.target.z += duz;
+  } else if (camMode === 'fpv' || camMode === 'thermal') {
+    camera.position.set(ux + 0.4, uy - 0.15, uz); controls.target.copy(fireWindowPos);
+  }
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+function syncFromUI(source) {
+  const get = id => document.getElementById(id).value;
+  const cfg = source === 'setup' ? {
+    droneType: get('s-drone-type'), mode: get('s-mode'), site: get('s-site'), access: get('s-access'),
+    scenario: document.getElementById('s-scenario').selectedOptions[0].text,
+    temp: +get('s-temp'), alt: +get('s-alt'), wind: +get('s-wind'), elev: +get('s-elev'), standoff: 18.0,
+    frameId: get('s-frame'), motorId: get('s-motor'), battId: get('s-batt'), launcherId: get('s-launcher'),
+    mv: CATALOG.launchers.find(l => l.id === get('s-launcher')).mv,
+    cgZ: CATALOG.launchers.find(l => l.id === get('s-launcher')).cgZ * 100,
+    targetH: CATALOG.presets[get('s-scenario')].targetH,
+  } : {
+    droneType: SIM.droneType, mode: SIM.mode, site: SIM.site, access: SIM.access, scenario: SIM.scenario,
+    temp: +get('live-temp'), alt: SIM.alt, wind: +get('live-wind'), elev: +get('live-elev'), standoff: +get('live-standoff'),
+    frameId: get('live-frame'), motorId: get('live-motor'), battId: get('live-batt'), launcherId: get('live-launcher'),
+    mv: +get('live-mv'), cgZ: +get('live-cgz'), targetH: SIM.targetH,
+  };
+  cfg.phys = computePhysics(cfg);
+  SIM = cfg;
+  roundsLeft = cfg.phys.rounds;
+
+  document.getElementById('k-mtow').textContent = `${cfg.phys.mtow.toFixed(2)} kg`;
+  document.getElementById('k-dgca').textContent = cfg.phys.dgcaSmall ? 'Small <=25kg' : 'Medium >25kg';
+  document.getElementById('k-dgca').className = `k-val ${cfg.phys.dgcaSmall ? 'ok' : 'warn'}`;
+  document.getElementById('k-twr').textContent = `${cfg.phys.twr.toFixed(2)} : 1`;
+  document.getElementById('k-twr').className = `k-val ${cfg.phys.twr >= 2.2 ? 'ok' : 'warn'}`;
+  document.getElementById('k-end').textContent = `${cfg.phys.endurance.toFixed(1)} min`;
+  document.getElementById('k-rec').textContent = `${cfg.phys.peakPitch.toFixed(1)}°`;
+  document.getElementById('k-mfail').textContent = cfg.phys.mOutSafe ? `SAFE (${cfg.phys.mOutTwr.toFixed(2)})` : 'FAIL';
+  document.getElementById('k-mfail').className = `k-val ${cfg.phys.mOutSafe ? 'ok' : 'bad'}`;
+
+  document.getElementById('hud-scenario').textContent = `${cfg.droneType} | ${cfg.site} | ${cfg.scenario}`;
+  document.getElementById('m-wind').textContent = `${cfg.wind.toFixed(1)} m/s`;
+  document.getElementById('m-elev').textContent = `${cfg.elev.toFixed(1)}°`;
+  document.getElementById('m-volt').textContent = `${cfg.phys.vLoad.toFixed(1)} V`;
+  document.getElementById('m-rounds').textContent = cfg.phys.hasLauncher ? `${roundsLeft}` : 'RECON';
+
+  if (threeInit) rebuildDynamicScene();
+}
+
+document.getElementById('btn-enter-sim').addEventListener('click', () => {
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('sim-screen').style.display = 'grid';
+  syncFromUI('setup');
+  // Sync live sidebar values
+  document.getElementById('live-wind').value = SIM.wind; document.getElementById('l-wind').textContent = SIM.wind;
+  document.getElementById('live-temp').value = SIM.temp; document.getElementById('l-temp').textContent = SIM.temp;
+  document.getElementById('live-elev').value = SIM.elev; document.getElementById('l-elev').textContent = SIM.elev;
+  document.getElementById('live-frame').value = SIM.frameId;
+  document.getElementById('live-motor').value = SIM.motorId;
+  document.getElementById('live-batt').value = SIM.battId;
+  document.getElementById('live-launcher').value = SIM.launcherId;
+  document.getElementById('live-mv').value = SIM.mv; document.getElementById('l-mv').textContent = SIM.mv;
+  document.getElementById('live-cgz').value = SIM.cgZ; document.getElementById('l-cgz').textContent = SIM.cgZ;
+  if (SIM.mode === 'Manual') {
+    document.getElementById('btn-play').textContent = '▶ Take Off';
+    document.getElementById('scrub-wrap').style.display = 'none';
+    if (SIM.phys.hasLauncher) document.getElementById('btn-fire').style.display = 'inline-block';
+  }
+  initThree();
+  rebuildDynamicScene();
+  snapCam('chase');
+});
+
+document.getElementById('btn-back').addEventListener('click', () => {
+  missionRunning = false;
+  document.getElementById('sim-screen').style.display = 'none';
+  document.getElementById('setup-screen').style.display = 'block';
+});
+
+for (const id of ['live-wind', 'live-temp', 'live-standoff', 'live-elev', 'live-frame', 'live-motor', 'live-batt', 'live-launcher', 'live-mv', 'live-cgz']) {
+  document.getElementById(id).addEventListener('input', () => {
+    document.getElementById('l-wind').textContent = document.getElementById('live-wind').value;
+    document.getElementById('l-temp').textContent = document.getElementById('live-temp').value;
+    document.getElementById('l-stand').textContent = document.getElementById('live-standoff').value;
+    document.getElementById('l-elev').textContent = document.getElementById('live-elev').value;
+    document.getElementById('l-mv').textContent = document.getElementById('live-mv').value;
+    document.getElementById('l-cgz').textContent = document.getElementById('live-cgz').value;
+    syncFromUI('live');
+  });
+}
+
+document.querySelectorAll('.cam-btn').forEach(b => b.addEventListener('click', () => {
+  camMode = b.dataset.cam;
+  document.querySelectorAll('.cam-btn').forEach(x => x.classList.toggle('active', x === b));
+  document.getElementById('crosshair').style.display = (camMode === 'fpv' || camMode === 'thermal') ? 'block' : 'none';
+  document.getElementById('thermal-hud').style.display = camMode === 'thermal' ? 'block' : 'none';
+  document.getElementById('sim-container').classList.toggle('thermal-active', camMode === 'thermal');
+  if (camMode !== 'free') snapCam(camMode);
+}));
+document.querySelectorAll('.spd-btn').forEach(b => b.addEventListener('click', () => {
+  simSpeed = +b.dataset.spd;
+  document.querySelectorAll('.spd-btn').forEach(x => x.classList.toggle('active', x === b));
+}));
+document.getElementById('btn-play').addEventListener('click', () => {
+  document.getElementById('sim-container').focus();
+  if (SIM.mode !== 'Manual' && missionTime >= 16.5) { missionTime = 0; fireIntensity = 1; aerosolCloud.material.opacity = 0; trajLine.visible = false; }
+  missionRunning = !missionRunning;
+  document.getElementById('btn-play').textContent = missionRunning ? '⏸ Pause' : '▶ Resume';
+  if (SIM.mode === 'Manual' && missionRunning && manPos.y < 3) manPos.y = 6;
+});
+document.getElementById('btn-reset').addEventListener('click', () => {
+  missionRunning = false; missionTime = 0; fireIntensity = 1; roundsLeft = SIM.phys.rounds;
+  manPos.set(0, 2.38, -1.2); manVel.set(0, 0, 0); activeShots = [];
+  aerosolCloud.material.opacity = 0; canisterMesh.visible = false; trajLine.visible = false; aimLine.visible = false;
+  document.getElementById('btn-play').textContent = SIM.mode === 'Manual' ? '▶ Take Off' : '▶ Start Mission';
+  document.getElementById('m-fire').textContent = 'ACTIVE';
+});
+document.getElementById('time-scrubber').addEventListener('input', e => { missionTime = +e.target.value; });
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (SIM && SIM.mode === 'Manual' && e.code === 'Space' && missionRunning && roundsLeft > 0) {
+    e.preventDefault(); roundsLeft--; document.getElementById('m-rounds').textContent = roundsLeft;
+    const er = THREE.MathUtils.degToRad(SIM.elev);
+    activeShots.push({ pos: manPos.clone(), vel: new THREE.Vector3(SIM.mv * Math.cos(er), SIM.mv * Math.sin(er), 0), age: 0 });
+    manRecoilT = 0;
+  }
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+</script>
+</body>
+</html>
