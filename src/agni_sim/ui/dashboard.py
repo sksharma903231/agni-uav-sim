@@ -226,18 +226,24 @@ with col_l:
     fig_rec = go.Figure()
     fig_rec.add_trace(go.Scatter(x=recoil.t_s, y=recoil.pitch_deg, mode="lines", name="Pitch Angle (°)", line=dict(color="#e91e63", width=3)))
     fig_rec.add_trace(go.Scatter(x=recoil.t_s, y=recoil.x_drift_m, mode="lines", name="Backward Drift (m)", line=dict(color="#00bcd4", width=2, dash="dash")))
-    fig_rec.update_layout(height=320, margin=dict(l=10, r=10, t=10, b=10), xaxis_title="Time (s)", yaxis_title="Pitch (°) / Drift (m)")
+    fig_rec.update_layout(
+        height=320,
+        margin=dict(l=10, r=10, t=35, b=10),
+        xaxis_title="Time (s)",
+        yaxis_title="Pitch (°) / Drift (m)",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0.0),
+    )
     st.plotly_chart(fig_rec, width="stretch")
 
 with col_r:
     st.subheader("4-Shot Mission Mass & TWR Progression")
     shots = list(range(rounds_loaded, -1, -1))
     twrs = [
-        evaluate_configuration(catalog, frame_id, motor_id, prop_id, battery_id, launcher_id, canister_id, r, atm).twr_at_conditions
+        evaluate_configuration(catalog, frame_id, motor_id, prop_id, batt_id, launcher_id, canister_id, r, atm).twr_at_conditions
         for r in shots
     ]
     masses = [
-        evaluate_configuration(catalog, frame_id, motor_id, prop_id, battery_id, launcher_id, canister_id, r, atm).mtow_kg
+        evaluate_configuration(catalog, frame_id, motor_id, prop_id, batt_id, launcher_id, canister_id, r, atm).mtow_kg
         for r in shots
     ]
     fig_prog = go.Figure()
