@@ -1,0 +1,162 @@
+# Real-world component catalog for <25 kg standoff firefighting UAS
+# Evidence Classes:
+#   A: Manufacturer datasheet / official thrust table
+#   B: Engineering model / derived estimate
+#   C: Experimental bench measurement
+#   D: Validated model against flight test
+
+frames:
+  - id: "frame_hex_1100_cf"
+    name: "1100mm Carbon Hexacopter Folding Frame"
+    config: "hexacopter"
+    rotor_count: 6
+    wheelbase_m: 1.10
+    mass_kg: 3.40
+    max_takeoff_mass_kg: 25.0
+    drag_area_m2: 0.22
+    ip_rating: "IP54"
+    origin: "IN"
+    ndaa_compliant: true
+    evidence_class: "B"
+    source: "Baseline 1100mm CF monocoque hex frame spec"
+
+  - id: "frame_octo_1250_cf"
+    name: "1250mm Carbon Octocopter Heavy Frame"
+    config: "octocopter"
+    rotor_count: 8
+    wheelbase_m: 1.25
+    mass_kg: 4.30
+    max_takeoff_mass_kg: 30.0
+    drag_area_m2: 0.28
+    ip_rating: "IP55"
+    origin: "IN"
+    ndaa_compliant: true
+    evidence_class: "B"
+    source: "Baseline 1250mm CF octocopter frame spec"
+
+motors:
+  - id: "motor_u8_ii_100kv"
+    name: "U8 II Lite 100KV (or equivalent 8010 class)"
+    mass_kg: 0.238
+    kv: 100
+    nominal_voltage_v: 44.4
+    max_continuous_current_a: 42.0
+    max_power_w: 1950.0
+    max_thrust_n: 72.6  # ~7.4 kgf with 28x9.2 prop at 48V
+    hover_efficiency_g_per_w: 11.2
+    max_temp_c: 120.0
+    origin: "TW/CN"
+    ndaa_compliant: false
+    evidence_class: "A"
+    source: "Manufacturer 12S 28x9.2CF bench table"
+
+  - id: "motor_mad_8108_100kv"
+    name: "8108 Heavy-Lift 100KV (Non-CN Industrial)"
+    mass_kg: 0.255
+    kv: 100
+    nominal_voltage_v: 44.4
+    max_continuous_current_a: 48.0
+    max_power_w: 2200.0
+    max_thrust_n: 78.5  # ~8.0 kgf with 29x9.5 prop at 48V
+    hover_efficiency_g_per_w: 10.8
+    max_temp_c: 130.0
+    origin: "TW"
+    ndaa_compliant: true
+    evidence_class: "A"
+    source: "Industrial 12S 29x9.5CF datasheet"
+
+propellers:
+  - id: "prop_28x92_cf"
+    name: "28x9.2 Carbon Fiber Folding Prop"
+    diameter_m: 0.7112
+    pitch_m: 0.2337
+    blades: 2
+    mass_kg: 0.085
+    max_rpm: 5200
+    evidence_class: "A"
+
+  - id: "prop_29x95_cf"
+    name: "29x9.5 High-Lift Carbon Fiber Prop"
+    diameter_m: 0.7366
+    pitch_m: 0.2413
+    blades: 2
+    mass_kg: 0.098
+    max_rpm: 5000
+    evidence_class: "A"
+
+batteries:
+  - id: "batt_12s_22ah_liion"
+    name: "12S 22000mAh High-Discharge Semi-Solid Li-Ion"
+    chemistry: "Li-Ion"
+    cells_series: 12
+    nominal_voltage_v: 44.4
+    max_voltage_v: 50.4
+    cutoff_voltage_v: 36.0
+    capacity_ah: 22.0
+    energy_wh: 976.8
+    mass_kg: 4.10
+    internal_resistance_ohm: 0.024
+    max_continuous_c: 8.0
+    max_temp_c: 60.0
+    origin: "IN/KR"
+    ndaa_compliant: true
+    evidence_class: "A"
+
+  - id: "batt_12s_30ah_lipo"
+    name: "12S 30000mAh 15C Heavy-Lift LiPo"
+    chemistry: "LiPo"
+    cells_series: 12
+    nominal_voltage_v: 44.4
+    max_voltage_v: 50.4
+    cutoff_voltage_v: 39.6
+    capacity_ah: 30.0
+    energy_wh: 1332.0
+    mass_kg: 6.20
+    internal_resistance_ohm: 0.016
+    max_continuous_c: 15.0
+    max_temp_c: 55.0
+    origin: "IN/CN"
+    ndaa_compliant: false
+    evidence_class: "A"
+
+launchers:
+  - id: "launcher_pneumatic_hpa_4shot"
+    name: "Central CG-Aligned HPA Pneumatic 4-Shot Rotary Launcher"
+    propellant_type: "Compressed Air / N2 (Non-Pyrotechnic)"
+    mass_kg: 2.60
+    capacity_rounds: 4
+    muzzle_velocity_mps: 26.0
+    barrel_length_m: 0.45
+    cg_offset_z_m: 0.08  # 8 cm below drone CG
+    cg_offset_x_m: 0.00  # Centered on X
+    origin: "IN"
+    ndaa_compliant: true
+    evidence_class: "B"
+
+canisters:
+  - id: "canister_aerosol_1500g"
+    name: "1.5 kg Condensed Aerosol + Dry Powder Suppression Shell"
+    mass_kg: 1.50
+    diameter_m: 0.11
+    drag_coeff: 0.47
+    suppression_type: "Non-explosive Condensed Aerosol / ABC Powder"
+    effective_volume_m3: 18.0
+    origin: "IN"
+    ndaa_compliant: true
+    evidence_class: "B"
+
+  - id: "canister_breaker_1200g"
+    name: "1.2 kg Toughened-Glass Window Breacher + Aerosol Shell"
+    mass_kg: 1.20
+    diameter_m: 0.10
+    drag_coeff: 0.35
+    suppression_type: "Tungsten Nose Breacher + ABC Powder"
+    effective_volume_m3: 12.0
+    origin: "IN"
+    ndaa_compliant: true
+    evidence_class: "B"
+
+avionics:
+  mass_kg: 1.35  # CubePilot/PX4 FC, dual GNSS, thermal+zoom gimbal, LiDAR rangefinder, telemetry, wiring
+  idle_power_w: 55.0
+  evidence_class: "B"
