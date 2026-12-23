@@ -29,6 +29,8 @@ class AircraftPerformance:
     available_thrust_n: float
     hover_thrust_n: float
     twr_at_conditions: float
+    single_motor_out_twr: float
+    motor_out_survivable: bool
     hover_power_w: float
     hover_current_a: float
     loaded_voltage_v: float
@@ -111,6 +113,9 @@ def evaluate_configuration(
     available_thrust_n = rotor_count * float(motor["max_thrust_n"]) * density_ratio
     hover_thrust_n = mtow * G0
     twr = available_thrust_n / hover_thrust_n
+    # Single-motor-out redundancy: quadrotors (<=4 rotors) lose yaw/attitude control on 1 motor loss
+    single_motor_out_twr = ((rotor_count - 1) / rotor_count) * twr if rotor_count >= 6 else 0.0
+    motor_out_survivable = rotor_count >= 6 and single_motor_out_twr >= 1.15
 
     # Hover power scales inversely with sqrt(rho) via momentum theory
     hover_eff_g_per_w = float(motor["hover_efficiency_g_per_w"]) * (density_ratio ** 0.5)
@@ -157,6 +162,13 @@ def evaluate_configuration(
         warnings.append("Contains non-NDAA / restricted-origin components (may block GeM/Fire-Dept tenders).")
         if status == "NOMINAL":
             status = "CAUTION"
+    if not motor_out_survivable:
+        warnings.append(
+            f"No 1-motor-out redundancy over crowds (remaining TWR={single_motor_out_twr:.2f}); "
+            "6+ rotors with >=1.15 residual TWR required for urban fire ops."
+        )
+        if status == "NOMINAL":
+            status = "CAUTION"
     max_batt_current = float(battery["capacity_ah"]) * float(battery["max_continuous_c"])
     if hover_current > max_batt_current * 0.75:
         warnings.append(f"Hover current ({hover_current:.1f} A) is high relative to battery continuous rating.")
@@ -175,6 +187,8 @@ def evaluate_configuration(
         available_thrust_n=available_thrust_n,
         hover_thrust_n=hover_thrust_n,
         twr_at_conditions=twr,
+        single_motor_out_twr=single_motor_out_twr,
+        motor_out_survivable=motor_out_survivable,
         hover_power_w=total_hover_w,
         hover_current_a=hover_current,
         loaded_voltage_v=v_load,

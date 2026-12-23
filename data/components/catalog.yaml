@@ -6,8 +6,22 @@
 #   D: Validated model against flight test
 
 frames:
+  - id: "frame_quad_800_cf"
+    name: "800mm Carbon Quadcopter Recon Frame (4-Rotor)"
+    config: "quadcopter"
+    rotor_count: 4
+    wheelbase_m: 0.80
+    mass_kg: 1.95
+    max_takeoff_mass_kg: 12.0
+    drag_area_m2: 0.14
+    ip_rating: "IP54"
+    origin: "IN"
+    ndaa_compliant: true
+    evidence_class: "B"
+    source: "Baseline 800mm CF quad frame spec"
+
   - id: "frame_hex_1100_cf"
-    name: "1100mm Carbon Hexacopter Folding Frame"
+    name: "1100mm Carbon Hexacopter Folding Frame (6-Rotor)"
     config: "hexacopter"
     rotor_count: 6
     wheelbase_m: 1.10
@@ -21,12 +35,12 @@ frames:
     source: "Baseline 1100mm CF monocoque hex frame spec"
 
   - id: "frame_octo_1250_cf"
-    name: "1250mm Carbon Octocopter Heavy Frame"
+    name: "1250mm Carbon Octocopter Heavy Frame (8-Rotor)"
     config: "octocopter"
     rotor_count: 8
     wheelbase_m: 1.25
     mass_kg: 4.30
-    max_takeoff_mass_kg: 30.0
+    max_takeoff_mass_kg: 32.0
     drag_area_m2: 0.28
     ip_rating: "IP55"
     origin: "IN"
@@ -35,14 +49,29 @@ frames:
     source: "Baseline 1250mm CF octocopter frame spec"
 
 motors:
+  - id: "motor_6010_130kv"
+    name: "6010 130KV Light Recon Motor (6S/12S)"
+    mass_kg: 0.165
+    kv: 130
+    nominal_voltage_v: 44.4
+    max_continuous_current_a: 30.0
+    max_power_w: 1250.0
+    max_thrust_n: 44.1  # ~4.5 kgf with 22" prop
+    hover_efficiency_g_per_w: 12.1
+    max_temp_c: 115.0
+    origin: "IN/TW"
+    ndaa_compliant: true
+    evidence_class: "A"
+    source: "Manufacturer 22x6.6CF bench table"
+
   - id: "motor_u8_ii_100kv"
-    name: "U8 II Lite 100KV (or equivalent 8010 class)"
+    name: "U8 II Lite 100KV (8010 Class)"
     mass_kg: 0.238
     kv: 100
     nominal_voltage_v: 44.4
     max_continuous_current_a: 42.0
     max_power_w: 1950.0
-    max_thrust_n: 72.6  # ~7.4 kgf with 28x9.2 prop at 48V
+    max_thrust_n: 72.6  # ~7.4 kgf with 28x9.2 prop
     hover_efficiency_g_per_w: 11.2
     max_temp_c: 120.0
     origin: "TW/CN"
@@ -57,7 +86,7 @@ motors:
     nominal_voltage_v: 44.4
     max_continuous_current_a: 48.0
     max_power_w: 2200.0
-    max_thrust_n: 78.5  # ~8.0 kgf with 29x9.5 prop at 48V
+    max_thrust_n: 78.5  # ~8.0 kgf with 29x9.5 prop
     hover_efficiency_g_per_w: 10.8
     max_temp_c: 130.0
     origin: "TW"
@@ -65,7 +94,31 @@ motors:
     evidence_class: "A"
     source: "Industrial 12S 29x9.5CF datasheet"
 
+  - id: "motor_9012_80kv"
+    name: "9012 Ultra-Heavy 80KV (Industrial 32\" Class)"
+    mass_kg: 0.360
+    kv: 80
+    nominal_voltage_v: 44.4
+    max_continuous_current_a: 62.0
+    max_power_w: 2900.0
+    max_thrust_n: 103.0  # ~10.5 kgf with 32x11 prop
+    hover_efficiency_g_per_w: 10.1
+    max_temp_c: 135.0
+    origin: "TW"
+    ndaa_compliant: true
+    evidence_class: "A"
+    source: "Industrial 12S 32x11CF datasheet"
+
 propellers:
+  - id: "prop_22x66_cf"
+    name: "22x6.6 Carbon Fiber Prop"
+    diameter_m: 0.5588
+    pitch_m: 0.1676
+    blades: 2
+    mass_kg: 0.052
+    max_rpm: 6500
+    evidence_class: "A"
+
   - id: "prop_28x92_cf"
     name: "28x9.2 Carbon Fiber Folding Prop"
     diameter_m: 0.7112
@@ -84,7 +137,33 @@ propellers:
     max_rpm: 5000
     evidence_class: "A"
 
+  - id: "prop_32x11_cf"
+    name: "32x11 Heavy-Lift Carbon Prop"
+    diameter_m: 0.8128
+    pitch_m: 0.2794
+    blades: 2
+    mass_kg: 0.135
+    max_rpm: 4400
+    evidence_class: "A"
+
 batteries:
+  - id: "batt_12s_16ah_liion"
+    name: "12S 16000mAh Lightweight Li-Ion (Recon)"
+    chemistry: "Li-Ion"
+    cells_series: 12
+    nominal_voltage_v: 44.4
+    max_voltage_v: 50.4
+    cutoff_voltage_v: 36.0
+    capacity_ah: 16.0
+    energy_wh: 710.4
+    mass_kg: 3.05
+    internal_resistance_ohm: 0.030
+    max_continuous_c: 8.0
+    max_temp_c: 60.0
+    origin: "IN/KR"
+    ndaa_compliant: true
+    evidence_class: "A"
+
   - id: "batt_12s_22ah_liion"
     name: "12S 22000mAh High-Discharge Semi-Solid Li-Ion"
     chemistry: "Li-Ion"
@@ -127,15 +206,28 @@ launchers:
     capacity_rounds: 4
     muzzle_velocity_mps: 26.0
     barrel_length_m: 0.45
-    cg_offset_z_m: 0.08  # 8 cm below drone CG
-    cg_offset_x_m: 0.00  # Centered on X
+    cg_offset_z_m: 0.08
+    cg_offset_x_m: 0.00
+    origin: "IN"
+    ndaa_compliant: true
+    evidence_class: "B"
+
+  - id: "launcher_high_pressure_6shot"
+    name: "High-Pressure HPA 6-Shot Long-Range Launcher (34 m/s)"
+    propellant_type: "High-Pressure N2 (Non-Pyrotechnic)"
+    mass_kg: 3.45
+    capacity_rounds: 6
+    muzzle_velocity_mps: 34.0
+    barrel_length_m: 0.55
+    cg_offset_z_m: 0.10
+    cg_offset_x_m: 0.00
     origin: "IN"
     ndaa_compliant: true
     evidence_class: "B"
 
 canisters:
   - id: "canister_aerosol_1500g"
-    name: "1.5 kg Condensed Aerosol + Dry Powder Suppression Shell"
+    name: "1.5 kg Condensed Aerosol + Dry Powder Shell"
     mass_kg: 1.50
     diameter_m: 0.11
     drag_coeff: 0.47
@@ -146,7 +238,7 @@ canisters:
     evidence_class: "B"
 
   - id: "canister_breaker_1200g"
-    name: "1.2 kg Toughened-Glass Window Breacher + Aerosol Shell"
+    name: "1.2 kg Toughened-Glass Window Breacher + Powder Shell"
     mass_kg: 1.20
     diameter_m: 0.10
     drag_coeff: 0.35
@@ -156,7 +248,18 @@ canisters:
     ndaa_compliant: true
     evidence_class: "B"
 
+  - id: "canister_heavy_2200g"
+    name: "2.2 kg High-Capacity Foam/Aerosol Shell"
+    mass_kg: 2.20
+    diameter_m: 0.13
+    drag_coeff: 0.50
+    suppression_type: "High-Volume Foam + Aerosol"
+    effective_volume_m3: 28.0
+    origin: "IN"
+    ndaa_compliant: true
+    evidence_class: "B"
+
 avionics:
-  mass_kg: 1.35  # CubePilot/PX4 FC, dual GNSS, thermal+zoom gimbal, LiDAR rangefinder, telemetry, wiring
+  mass_kg: 1.35
   idle_power_w: 55.0
   evidence_class: "B"

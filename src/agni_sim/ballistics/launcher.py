@@ -36,16 +36,18 @@ def simulate_canister_trajectory(
     headwind_mps: float = 0.0,
     downwash_mps: float = 6.5,
     downwash_zone_m: float = 1.2,
+    canister_length_m: float = 0.26,
 ) -> TrajectoryResult:
-    """Simulate 3-DOF canister trajectory through rotor downwash and building crosswind."""
-    area = math.pi * (canister_diameter_m / 2.0) ** 2
+    """Simulate 3-DOF canister trajectory with cylindrical side-area crossflow drag."""
+    area_front = math.pi * (canister_diameter_m / 2.0) ** 2
+    area_side = canister_diameter_m * canister_length_m
+    cd_side = 1.15  # Cylinder crossflow drag coefficient
     elev_rad = math.radians(elevation_deg)
     vx0 = muzzle_velocity_mps * math.cos(elev_rad)
     vz0 = muzzle_velocity_mps * math.sin(elev_rad)
 
     def rhs(_t: float, state: np.ndarray) -> np.ndarray:
         x, _y, _z, vx, vy, vz = state
-        # Rotor downwash acts only near the aircraft
         vz_air = -downwash_mps if x < downwash_zone_m else 0.0
         vx_air = -headwind_mps
         vy_air = crosswind_mps
@@ -53,12 +55,10 @@ def simulate_canister_trajectory(
         v_rel_x = vx - vx_air
         v_rel_y = vy - vy_air
         v_rel_z = vz - vz_air
-        v_rel = math.sqrt(v_rel_x**2 + v_rel_y**2 + v_rel_z**2)
 
-        drag_factor = 0.5 * air_density_kg_m3 * drag_coeff * area * v_rel / canister_mass_kg
-        ax = -drag_factor * v_rel_x
-        ay = -drag_factor * v_rel_y
-        az = -G0 - drag_factor * v_rel_z
+        ax = -(0.5 * air_density_kg_m3 * drag_coeff * area_front * abs(v_rel_x) * v_rel_x) / canister_mass_kg
+        ay = -(0.5 * air_density_kg_m3 * cd_side * area_side * abs(v_rel_y) * v_rel_y) / canister_mass_kg
+        az = -G0 - (0.5 * air_density_kg_m3 * cd_side * area_side * abs(v_rel_z) * v_rel_z) / canister_mass_kg
         return np.array([vx, vy, vz, ax, ay, az])
 
     def reach_target(_t: float, state: np.ndarray) -> float:
