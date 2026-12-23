@@ -4,12 +4,14 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+import streamlit.components.v1 as components
 
 from agni_sim.ballistics.launcher import simulate_canister_trajectory
 from agni_sim.environment.atmosphere import AtmosphericConditions
 from agni_sim.environment.scenarios import SCENARIOS
 from agni_sim.flight_dynamics.recoil import simulate_recoil_recovery
 from agni_sim.propulsion.sizing import evaluate_configuration, load_catalog
+from agni_sim.ui.webgl_sim import build_webgl_simulator_html
 
 st.set_page_config(
     page_title="Agni UAS — Firefighting Physics Simulator",
@@ -128,96 +130,29 @@ if perf.warnings:
         for w in perf.warnings:
             st.write(f"- {w}")
 
-# --- Animated 3D Mission Simulation ---
-st.subheader("Live 3D Mission Simulation (Press ▶ Play to Fire Canister)")
-
-n_frames = 35
-t_anim = np.linspace(0.0, max(traj.flight_time_s, 1.8), n_frames)
-
-# Building facade + 1m x 1m fire window at X = standoff_m
-wx = [standoff_m] * 5
-wy = [-0.5, 0.5, 0.5, -0.5, -0.5]
-wz = [-0.5, -0.5, 0.5, 0.5, -0.5]
-
-bx = [standoff_m + 0.1, standoff_m + 0.1, standoff_m + 0.1, standoff_m + 0.1, standoff_m + 0.1]
-by = [-4.0, 4.0, 4.0, -4.0, -4.0]
-bz = [-4.0, -4.0, 4.0, 4.0, -4.0]
-
-frames = []
-for k, tk in enumerate(t_anim):
-    # Drone position & pitch from recoil recovery
-    uav_x = float(np.interp(tk, recoil.t_s, recoil.x_drift_m))
-    pitch_rad = float(np.radians(np.interp(tk, recoil.t_s, recoil.pitch_deg)))
-
-    # Hexacopter arms in 3D tilted by pitch_rad
-    arm_r = frame_obj["wheelbase_m"] / 2.0
-    angles = np.linspace(0, 2 * np.pi, int(frame_obj["rotor_count"]), endpoint=False)
-    rx = uav_x + arm_r * np.cos(angles) * np.cos(pitch_rad)
-    ry = arm_r * np.sin(angles)
-    rz = arm_r * np.cos(angles) * np.sin(pitch_rad)
-
-    # Projectile position along trajectory
-    if tk <= traj.flight_time_s:
-        px = float(np.interp(tk, traj.t_s, traj.x_m))
-        py = float(np.interp(tk, traj.t_s, traj.y_m))
-        pz = float(np.interp(tk, traj.t_s, traj.z_m))
-        proj_color = "#ff5722"
-        proj_size = 9
-    else:
-        px, py, pz = float(traj.x_m[-1]), float(traj.y_m[-1]), float(traj.z_m[-1])
-        proj_color = "#00e676" if window_hit else "#ff1744"
-        proj_size = 14
-
-    frames.append(
-        go.Frame(
-            name=f"{tk:.2f}s",
-            data=[
-                go.Scatter3d(x=rx, y=ry, z=rz, mode="markers", marker=dict(size=7, color="#2196f3"), name="UAV Rotors"),
-                go.Scatter3d(x=[uav_x], y=[0.0], z=[0.0], mode="markers", marker=dict(size=10, color="#1565c0"), name="UAV Body"),
-                go.Scatter3d(x=[px], y=[py], z=[pz], mode="markers", marker=dict(size=proj_size, color=proj_color), name="Canister"),
-                go.Scatter3d(x=traj.x_m, y=traj.y_m, z=traj.z_m, mode="lines", line=dict(color="rgba(255,87,34,0.35)", width=4), name="Trajectory"),
-                go.Scatter3d(x=wx, y=wy, z=wz, mode="lines", line=dict(color="#ff9800", width=6), name="Fire Window (1m×1m)"),
-                go.Scatter3d(x=bx, y=by, z=bz, mode="lines", line=dict(color="#78909c", width=3), name="Building Facade"),
-            ],
-        )
-    )
-
-fig_sim = go.Figure(
-    data=frames[0].data,
-    frames=frames,
-    layout=go.Layout(
-        height=540,
-        margin=dict(l=0, r=0, t=10, b=0),
-        scene=dict(
-            xaxis=dict(title="Standoff X (m)", range=[-4, standoff_m + 2]),
-            yaxis=dict(title="Crosswind Y (m)", range=[-5, 5]),
-            zaxis=dict(title="Height Z (m)", range=[-4, 4]),
-            aspectmode="manual",
-            aspectratio=dict(x=2.0, y=1.0, z=0.8),
-        ),
-        updatemenus=[
-            dict(
-                type="buttons",
-                showactive=False,
-                x=0.05,
-                y=0.95,
-                buttons=[
-                    dict(
-                        label="▶ Fire Canister",
-                        method="animate",
-                        args=[None, dict(frame=dict(duration=50, redraw=True), fromcurrent=True)],
-                    ),
-                    dict(
-                        label="⏸ Pause",
-                        method="animate",
-                        args=[[None], dict(frame=dict(duration=0, redraw=False), mode="immediate")],
-                    ),
-                ],
-            )
-        ],
-    ),
-)
-st.plotly_chart(fig_sim, width="stretch")
+# --- F1-Style 3D WebGL Mission Simulation ---
+sim_payload = {
+    "scenario_name": scenario_name,
+    "mtow_kg": float(perf.mtow_kg),
+    "twr": float(perf.twr_at_conditions),
+    "loaded_voltage_v": float(perf.loaded_voltage_v),
+    "standoff_m": float(standoff_m),
+    "target_height_m": float(preset.target_height_agl_m),
+    "crosswind_mps": float(crosswind),
+    "elev_deg": float(elev_deg),
+    "wheelbase_m": float(frame_obj["wheelbase_m"]),
+    "rotor_count": int(frame_obj["rotor_count"]),
+    "window_hit": bool(window_hit),
+    "traj_flight_time_s": float(traj.flight_time_s),
+    "traj_t": [float(v) for v in traj.t_s],
+    "traj_x": [float(v) for v in traj.x_m],
+    "traj_y": [float(v) for v in traj.y_m],
+    "traj_z": [float(v) for v in traj.z_m],
+    "recoil_t": [float(v) for v in recoil.t_s],
+    "recoil_pitch_deg": [float(v) for v in recoil.pitch_deg],
+    "recoil_drift_x": [float(v) for v in recoil.x_drift_m],
+}
+components.html(build_webgl_simulator_html(sim_payload), height=690)
 
 # --- Secondary Telemetry Row ---
 col_l, col_r = st.columns(2)
