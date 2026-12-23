@@ -1,4 +1,4 @@
-"""Interactive product simulation dashboard for Agni Standoff Firefighting UAS."""
+"""Interactive 3D firefighting drone simulation platform."""
 
 import numpy as np
 import pandas as pd
@@ -19,26 +19,26 @@ st.set_page_config(
 
 catalog = load_catalog()
 
-st.title("Agni UAS — Standoff Firefighting Drone Simulator")
+st.title("Agni UAS — Real-World Firefighting Drone Simulator")
 st.caption(
-    "Physics-driven engineering validation for <25 kg DGCA Small-category pneumatic "
-    "canister-launcher UAVs in Indian operational environments."
+    "Interactive 3D standoff canister-launcher simulation: configure hardware, "
+    "pick an Indian city/weather scenario, and press Play to simulate firing into a high-rise fire."
 )
 
 # --- Sidebar: Aircraft & Scenario Controls ---
 with st.sidebar:
-    st.header("1. Indian Operational Scenario")
-    scenario_name = st.selectbox("Preset Scenario", list(SCENARIOS.keys()))
+    st.header("1. Indian Scenario & Weather")
+    scenario_name = st.selectbox("City / Environment Preset", list(SCENARIOS.keys()))
     preset = SCENARIOS[scenario_name]
     st.info(preset.description)
 
     alt_m = st.slider("Altitude AMSL (m)", 0, 3000, int(preset.atmosphere.altitude_amsl_m), step=25)
-    temp_c = st.slider("Ambient Temperature (°C)", 10, 52, int(preset.atmosphere.temperature_c), step=1)
-    rh_pct = st.slider("Relative Humidity (%)", 5, 100, int(preset.atmosphere.relative_humidity * 100), step=5)
+    temp_c = st.slider("Ambient Temp (°C)", 10, 52, int(preset.atmosphere.temperature_c), step=1)
+    rh_pct = st.slider("Humidity (%)", 5, 100, int(preset.atmosphere.relative_humidity * 100), step=5)
     crosswind = st.slider("Crosswind (m/s)", 0.0, 15.0, float(preset.crosswind_mps), step=0.5)
     headwind = st.slider("Headwind (m/s)", -5.0, 10.0, float(preset.headwind_mps), step=0.5)
 
-    st.header("2. Aircraft Hardware Configuration")
+    st.header("2. Drone & Launcher Setup")
     frame_opts = {f["name"]: f["id"] for f in catalog["frames"]}
     motor_opts = {m["name"]: m["id"] for m in catalog["motors"]}
     prop_opts = {p["name"]: p["id"] for p in catalog["propellers"]}
@@ -50,13 +50,13 @@ with st.sidebar:
     motor_id = motor_opts[st.selectbox("Motors", list(motor_opts.keys()), index=1)]
     prop_id = prop_opts[st.selectbox("Propellers", list(prop_opts.keys()), index=1)]
     batt_id = batt_opts[st.selectbox("Battery Pack", list(batt_opts.keys()))]
-    launcher_id = launcher_opts[st.selectbox("Launcher System", list(launcher_opts.keys()))]
+    launcher_id = launcher_opts[st.selectbox("Launcher", list(launcher_opts.keys()))]
     canister_id = canister_opts[st.selectbox("Suppression Canister", list(canister_opts.keys()))]
-    rounds_loaded = st.slider("Canisters Loaded (Rounds)", 1, 4, 4)
+    rounds_loaded = st.slider("Canisters Loaded", 1, 4, 4)
 
-    st.header("3. Engagement Parameters")
-    standoff_m = st.slider("Standoff Distance to Facade (m)", 8.0, 30.0, float(preset.standoff_distance_m), step=0.5)
-    elev_deg = st.slider("Launcher Elevation Angle (°)", -5.0, 20.0, 6.0, step=0.5)
+    st.header("3. Target & Aim")
+    standoff_m = st.slider("Standoff Distance to Building (m)", 8.0, 30.0, float(preset.standoff_distance_m), step=0.5)
+    elev_deg = st.slider("Launcher Aim Angle (°)", -5.0, 20.0, 6.0, step=0.5)
 
 # --- Run Physics Models ---
 atm = AtmosphericConditions(
@@ -102,127 +102,161 @@ recoil = simulate_recoil_recovery(
     twr_available=perf.twr_at_conditions,
 )
 
+window_hit = abs(traj.impact_y_m) <= 0.5 and abs(traj.impact_z_m) <= 0.5
+
 # --- Status Banner ---
 if perf.status == "NOMINAL" and recoil.attitude_safe:
-    st.success(f"SYSTEM STATUS: NOMINAL | {perf.dgca_category} | GeM/NDAA Compliant: {'Yes' if perf.ndaa_compliant else 'No'}")
+    st.success(
+        f"FLIGHT READY | {perf.dgca_category} | GeM/NDAA Compliant: {'Yes' if perf.ndaa_compliant else 'No'} | "
+        f"Target Window: {'HIT' if window_hit else 'MISS (adjust aim angle)'}"
+    )
 elif perf.status == "INVALID" or not recoil.attitude_safe:
-    st.error(f"SYSTEM STATUS: INVALID / UNSAFE | {perf.dgca_category}")
+    st.error(f"UNSAFE CONFIGURATION | {perf.dgca_category}")
 else:
-    st.warning(f"SYSTEM STATUS: CAUTION | {perf.dgca_category} | Review engineering warnings below")
+    st.warning(f"CAUTION | {perf.dgca_category} | Check warnings below")
 
 # --- Top KPI Row ---
 c1, c2, c3, c4, c5 = st.columns(5)
-c1.metric("Takeoff Mass (MTOW)", f"{perf.mtow_kg:.2f} kg", f"Payload: {perf.payload_mass_kg:.1f} kg")
+c1.metric("Takeoff Mass", f"{perf.mtow_kg:.2f} kg", f"Payload: {perf.payload_mass_kg:.1f} kg")
 c2.metric("Hot-High TWR", f"{perf.twr_at_conditions:.2f} : 1", f"Air Density: {perf.air_density_kg_m3:.3f} kg/m³")
-c3.metric("Hover Endurance", f"{perf.estimated_endurance_min:.1f} min", f"±{perf.endurance_uncertainty_min:.1f} min (Model B)")
-c4.metric("Loaded Voltage", f"{perf.loaded_voltage_v:.1f} V", f"Sag: -{perf.voltage_sag_v:.2f} V @ {perf.hover_current_a:.0f} A")
+c3.metric("Flight Endurance", f"{perf.estimated_endurance_min:.1f} min", f"±{perf.endurance_uncertainty_min:.1f} min")
+c4.metric("Battery Load", f"{perf.loaded_voltage_v:.1f} V", f"Sag: -{perf.voltage_sag_v:.2f} V @ {perf.hover_current_a:.0f} A")
 c5.metric("Recoil Pitch Spike", f"{recoil.peak_pitch_deg:.1f}°", f"Settle: {recoil.settling_time_s:.2f} s")
 
 if perf.warnings:
-    with st.expander("Engineering & Regulatory Warnings", expanded=True):
+    with st.expander("Engineering & DGCA Warnings", expanded=True):
         for w in perf.warnings:
             st.write(f"- {w}")
-if not recoil.attitude_safe:
-    st.error(
-        f"Recoil excursion ({recoil.peak_pitch_deg:.1f}° pitch / {recoil.max_backward_drift_m:.2f} m drift) "
-        "exceeds safe urban facade margin!"
+
+# --- Animated 3D Mission Simulation ---
+st.subheader("Live 3D Mission Simulation (Press ▶ Play to Fire Canister)")
+
+n_frames = 35
+t_anim = np.linspace(0.0, max(traj.flight_time_s, 1.8), n_frames)
+
+# Building facade + 1m x 1m fire window at X = standoff_m
+wx = [standoff_m] * 5
+wy = [-0.5, 0.5, 0.5, -0.5, -0.5]
+wz = [-0.5, -0.5, 0.5, 0.5, -0.5]
+
+bx = [standoff_m + 0.1, standoff_m + 0.1, standoff_m + 0.1, standoff_m + 0.1, standoff_m + 0.1]
+by = [-4.0, 4.0, 4.0, -4.0, -4.0]
+bz = [-4.0, -4.0, 4.0, 4.0, -4.0]
+
+frames = []
+for k, tk in enumerate(t_anim):
+    # Drone position & pitch from recoil recovery
+    uav_x = float(np.interp(tk, recoil.t_s, recoil.x_drift_m))
+    pitch_rad = float(np.radians(np.interp(tk, recoil.t_s, recoil.pitch_deg)))
+
+    # Hexacopter arms in 3D tilted by pitch_rad
+    arm_r = frame_obj["wheelbase_m"] / 2.0
+    angles = np.linspace(0, 2 * np.pi, int(frame_obj["rotor_count"]), endpoint=False)
+    rx = uav_x + arm_r * np.cos(angles) * np.cos(pitch_rad)
+    ry = arm_r * np.sin(angles)
+    rz = arm_r * np.cos(angles) * np.sin(pitch_rad)
+
+    # Projectile position along trajectory
+    if tk <= traj.flight_time_s:
+        px = float(np.interp(tk, traj.t_s, traj.x_m))
+        py = float(np.interp(tk, traj.t_s, traj.y_m))
+        pz = float(np.interp(tk, traj.t_s, traj.z_m))
+        proj_color = "#ff5722"
+        proj_size = 9
+    else:
+        px, py, pz = float(traj.x_m[-1]), float(traj.y_m[-1]), float(traj.z_m[-1])
+        proj_color = "#00e676" if window_hit else "#ff1744"
+        proj_size = 14
+
+    frames.append(
+        go.Frame(
+            name=f"{tk:.2f}s",
+            data=[
+                go.Scatter3d(x=rx, y=ry, z=rz, mode="markers", marker=dict(size=7, color="#2196f3"), name="UAV Rotors"),
+                go.Scatter3d(x=[uav_x], y=[0.0], z=[0.0], mode="markers", marker=dict(size=10, color="#1565c0"), name="UAV Body"),
+                go.Scatter3d(x=[px], y=[py], z=[pz], mode="markers", marker=dict(size=proj_size, color=proj_color), name="Canister"),
+                go.Scatter3d(x=traj.x_m, y=traj.y_m, z=traj.z_m, mode="lines", line=dict(color="rgba(255,87,34,0.35)", width=4), name="Trajectory"),
+                go.Scatter3d(x=wx, y=wy, z=wz, mode="lines", line=dict(color="#ff9800", width=6), name="Fire Window (1m×1m)"),
+                go.Scatter3d(x=bx, y=by, z=bz, mode="lines", line=dict(color="#78909c", width=3), name="Building Facade"),
+            ],
+        )
     )
 
-# --- 3D Ballistics + Recoil Plots ---
-col_left, col_right = st.columns([1.2, 1.0])
-
-with col_left:
-    st.subheader("3D Standoff Engagement Trajectory")
-    fig_3d = go.Figure()
-    fig_3d.add_trace(
-        go.Scatter3d(
-            x=traj.x_m,
-            y=traj.y_m,
-            z=traj.z_m,
-            mode="lines",
-            name="Canister Path",
-            line=dict(color="#ff5722", width=5),
-        )
-    )
-    fig_3d.add_trace(
-        go.Scatter3d(
-            x=[0.0],
-            y=[0.0],
-            z=[0.0],
-            mode="markers",
-            name="UAV Launch Point",
-            marker=dict(size=8, color="#2196f3"),
-        )
-    )
-    # 1m x 1m target window box at standoff_m
-    wx = [standoff_m] * 5
-    wy = [-0.5, 0.5, 0.5, -0.5, -0.5]
-    wz = [-0.5, -0.5, 0.5, 0.5, -0.5]
-    fig_3d.add_trace(
-        go.Scatter3d(
-            x=wx,
-            y=wy,
-            z=wz,
-            mode="lines",
-            name="1m×1m Fire Window",
-            line=dict(color="#4caf50", width=4),
-        )
-    )
-    fig_3d.update_layout(
-        height=440,
-        margin=dict(l=0, r=0, t=20, b=0),
+fig_sim = go.Figure(
+    data=frames[0].data,
+    frames=frames,
+    layout=go.Layout(
+        height=540,
+        margin=dict(l=0, r=0, t=10, b=0),
         scene=dict(
-            xaxis_title="Standoff X (m)",
-            yaxis_title="Crosswind Drift Y (m)",
-            zaxis_title="Relative Height Z (m)",
+            xaxis=dict(title="Standoff X (m)", range=[-4, standoff_m + 2]),
+            yaxis=dict(title="Crosswind Y (m)", range=[-5, 5]),
+            zaxis=dict(title="Height Z (m)", range=[-4, 4]),
+            aspectmode="manual",
+            aspectratio=dict(x=2.0, y=1.0, z=0.8),
         ),
-    )
-    st.plotly_chart(fig_3d, use_container_width=True)
+        updatemenus=[
+            dict(
+                type="buttons",
+                showactive=False,
+                x=0.05,
+                y=0.95,
+                buttons=[
+                    dict(
+                        label="▶ Fire Canister",
+                        method="animate",
+                        args=[None, dict(frame=dict(duration=50, redraw=True), fromcurrent=True)],
+                    ),
+                    dict(
+                        label="⏸ Pause",
+                        method="animate",
+                        args=[[None], dict(frame=dict(duration=0, redraw=False), mode="immediate")],
+                    ),
+                ],
+            )
+        ],
+    ),
+)
+st.plotly_chart(fig_sim, width="stretch")
 
-    window_hit = abs(traj.impact_y_m) <= 0.5 and abs(traj.impact_z_m) <= 0.5
-    st.caption(
-        f"Impact at {standoff_m:.1f} m: Z = {traj.impact_z_m:+.2f} m, "
-        f"Lateral Drift Y = {traj.impact_y_m:+.2f} m, "
-        f"Flight Time = {traj.flight_time_s:.2f} s, "
-        f"Impact Speed = {traj.impact_speed_mps:.1f} m/s | "
-        f"Window Hit (1m×1m): **{'YES' if window_hit else 'MISS — Adjust Elevation/Aim'}**"
-    )
-
-with col_right:
-    st.subheader("Post-Shot Pitch & Drift Recovery")
+# --- Secondary Telemetry Row ---
+col_l, col_r = st.columns(2)
+with col_l:
+    st.subheader("UAV Pitch & Drift Recovery After Firing")
     fig_rec = go.Figure()
-    fig_rec.add_trace(
-        go.Scatter(x=recoil.t_s, y=recoil.pitch_deg, mode="lines", name="Pitch Angle (°)", line=dict(color="#e91e63", width=3))
-    )
-    fig_rec.add_trace(
-        go.Scatter(
-            x=recoil.t_s,
-            y=recoil.x_drift_m,
-            mode="lines",
-            name="Horizontal Drift (m)",
-            line=dict(color="#00bcd4", width=2, dash="dash"),
-        )
-    )
-    fig_rec.update_layout(
-        height=440,
-        margin=dict(l=10, r=10, t=20, b=10),
-        xaxis_title="Time After Launch (s)",
-        yaxis_title="Pitch (°) / Drift (m)",
-        legend=dict(orientation="h", yanchor="bottom", y=1.02),
-    )
-    st.plotly_chart(fig_rec, use_container_width=True)
-    st.caption(
-        f"Recoil Impulse: {traj.recoil_impulse_ns:.1f} N·s | "
-        f"Max Backward Drift: {recoil.max_backward_drift_m:.2f} m"
-    )
+    fig_rec.add_trace(go.Scatter(x=recoil.t_s, y=recoil.pitch_deg, mode="lines", name="Pitch Angle (°)", line=dict(color="#e91e63", width=3)))
+    fig_rec.add_trace(go.Scatter(x=recoil.t_s, y=recoil.x_drift_m, mode="lines", name="Backward Drift (m)", line=dict(color="#00bcd4", width=2, dash="dash")))
+    fig_rec.update_layout(height=320, margin=dict(l=10, r=10, t=10, b=10), xaxis_title="Time (s)", yaxis_title="Pitch (°) / Drift (m)")
+    st.plotly_chart(fig_rec, width="stretch")
 
-# --- Evidence & Component Traceability Table ---
-st.subheader("Component & Evidence Traceability (Classes A–D)")
-rows = [
-    {"Subsystem": "Airframe", "Component": frame_obj["name"], "Mass (kg)": frame_obj["mass_kg"], "Origin": frame_obj["origin"], "Evidence Class": frame_obj["evidence_class"]},
-    {"Subsystem": f"Motors (×{frame_obj['rotor_count']})", "Component": next(x for x in catalog["motors"] if x["id"] == motor_id)["name"], "Mass (kg)": round(frame_obj["rotor_count"] * next(x for x in catalog["motors"] if x["id"] == motor_id)["mass_kg"], 2), "Origin": next(x for x in catalog["motors"] if x["id"] == motor_id)["origin"], "Evidence Class": next(x for x in catalog["motors"] if x["id"] == motor_id)["evidence_class"]},
-    {"Subsystem": "Battery", "Component": next(x for x in catalog["batteries"] if x["id"] == batt_id)["name"], "Mass (kg)": next(x for x in catalog["batteries"] if x["id"] == batt_id)["mass_kg"], "Origin": next(x for x in catalog["batteries"] if x["id"] == batt_id)["origin"], "Evidence Class": next(x for x in catalog["batteries"] if x["id"] == batt_id)["evidence_class"]},
-    {"Subsystem": "Launcher", "Component": launcher_obj["name"], "Mass (kg)": launcher_obj["mass_kg"], "Origin": launcher_obj["origin"], "Evidence Class": launcher_obj["evidence_class"]},
-    {"Subsystem": f"Canisters (×{rounds_loaded})", "Component": canister_obj["name"], "Mass (kg)": round(rounds_loaded * canister_obj["mass_kg"], 2), "Origin": canister_obj["origin"], "Evidence Class": canister_obj["evidence_class"]},
-]
-st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+with col_r:
+    st.subheader("4-Shot Mission Mass & TWR Progression")
+    shots = list(range(rounds_loaded, -1, -1))
+    twrs = [
+        evaluate_configuration(catalog, frame_id, motor_id, prop_id, battery_id, launcher_id, canister_id, r, atm).twr_at_conditions
+        for r in shots
+    ]
+    masses = [
+        evaluate_configuration(catalog, frame_id, motor_id, prop_id, battery_id, launcher_id, canister_id, r, atm).mtow_kg
+        for r in shots
+    ]
+    fig_prog = go.Figure()
+    fig_prog.add_trace(go.Bar(x=[f"Shot {i}" for i in range(len(shots))], y=masses, name="Aircraft Mass (kg)", marker_color="#607d8b"))
+    fig_prog.add_trace(go.Scatter(x=[f"Shot {i}" for i in range(len(shots))], y=twrs, name="Available TWR", yaxis="y2", line=dict(color="#4caf50", width=3)))
+    fig_prog.update_layout(
+        height=320,
+        margin=dict(l=10, r=10, t=10, b=10),
+        yaxis=dict(title="Mass (kg)"),
+        yaxis2=dict(title="TWR", overlaying="y", side="right"),
+    )
+    st.plotly_chart(fig_prog, width="stretch")
+
+with st.expander("Component & Evidence Traceability (Classes A–D)"):
+    rows = [
+        {"Subsystem": "Airframe", "Component": frame_obj["name"], "Mass (kg)": frame_obj["mass_kg"], "Origin": frame_obj["origin"], "Evidence": frame_obj["evidence_class"]},
+        {"Subsystem": f"Motors (×{frame_obj['rotor_count']})", "Component": next(x for x in catalog["motors"] if x["id"] == motor_id)["name"], "Mass (kg)": round(frame_obj["rotor_count"] * next(x for x in catalog["motors"] if x["id"] == motor_id)["mass_kg"], 2), "Origin": next(x for x in catalog["motors"] if x["id"] == motor_id)["origin"], "Evidence": next(x for x in catalog["motors"] if x["id"] == motor_id)["evidence_class"]},
+        {"Subsystem": "Battery", "Component": next(x for x in catalog["batteries"] if x["id"] == batt_id)["name"], "Mass (kg)": next(x for x in catalog["batteries"] if x["id"] == batt_id)["mass_kg"], "Origin": next(x for x in catalog["batteries"] if x["id"] == batt_id)["origin"], "Evidence": next(x for x in catalog["batteries"] if x["id"] == batt_id)["evidence_class"]},
+        {"Subsystem": "Launcher", "Component": launcher_obj["name"], "Mass (kg)": launcher_obj["mass_kg"], "Origin": launcher_obj["origin"], "Evidence": launcher_obj["evidence_class"]},
+        {"Subsystem": f"Canisters (×{rounds_loaded})", "Component": canister_obj["name"], "Mass (kg)": round(rounds_loaded * canister_obj["mass_kg"], 2), "Origin": canister_obj["origin"], "Evidence": canister_obj["evidence_class"]},
+    ]
+    st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
