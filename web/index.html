@@ -751,9 +751,9 @@ function stepPhysics6DOF(dt) {
     const azDes = THREE.MathUtils.clamp((vzCmd - S.vel.z) * 1.8, -6.5, 6.5);
     const ayDes = THREE.MathUtils.clamp((vyCmd - S.vel.y) * 2.6 + g, 0.2 * g, 2.2 * g);
 
-    // Note: in Three.js, +Z rotation = nose up (thrust pushes -X), -X rotation = right wing down (thrust pushes +Z)
+    // Note: in Three.js, +Z rotation = nose up (thrust pushes -X), +X rotation = right wing down (thrust pushes +Z)
     pitchCmd = THREE.MathUtils.clamp(-Math.atan2(axDes, g), -0.45, 0.45);
-    rollCmd = THREE.MathUtils.clamp(-Math.atan2(azDes, g), -0.45, 0.45);
+    rollCmd = THREE.MathUtils.clamp(Math.atan2(azDes, g), -0.45, 0.45);
 
     const maxT = sp.availThrust * (S.vLoad / sp.batt.vNom);
     const reqT = m * ayDes / Math.max(0.4, Math.cos(S.pitch) * Math.cos(S.roll));
@@ -796,7 +796,7 @@ function stepPhysics6DOF(dt) {
 
   // Thrust vector in world frame
   const fThrustX = -thrustN * Math.sin(S.pitch);
-  const fThrustZ = -thrustN * Math.sin(S.roll);
+  const fThrustZ = thrustN * Math.sin(S.roll);
   const fThrustY = thrustN * Math.cos(S.pitch) * Math.cos(S.roll);
 
   const ax = (fThrustX + fDragX + extFx) / m;
