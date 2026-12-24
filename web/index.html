@@ -37,8 +37,15 @@
   #sim-screen { display: none; height: 100vh; grid-template-columns: 310px 1fr; grid-template-rows: auto 1fr; }
   #topbar {
     grid-column: 1 / -1; background: #0b1120; border-bottom: 1px solid var(--border);
-    padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 8px 16px; display: flex; flex-direction: column; gap: 6px;
   }
+  .topbar-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .parts-banner {
+    font-size: 11px; color: #cbd5e1; background: rgba(30, 41, 59, 0.75);
+    border: 1px solid #334155; border-radius: 6px; padding: 4px 10px;
+    display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+  }
+  .parts-banner b { color: #38bdf8; }
   .kpi-strip { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; }
   .kpi .k-lbl { font-size: 9px; text-transform: uppercase; color: var(--muted); }
@@ -144,7 +151,7 @@
         <label>Flight Control Mode</label>
         <select id="s-mode">
           <option value="Auto" selected>Auto-Programmed Mission (PID Waypoints)</option>
-          <option value="Manual">Manual Pilot Training (WASD + Q/E + Space)</option>
+          <option value="Manual">Game / Manual Pilot Mode (3rd-Person WASD + Space)</option>
         </select>
       </div>
       <div class="field">
@@ -207,18 +214,21 @@
 
 <div id="sim-screen">
   <div id="topbar">
-    <div style="display:flex; gap:8px; align-items:center;">
-      <button class="ctrl" id="btn-back">← Setup</button>
-      <button class="ctrl primary" id="btn-toggle-mode">Switch to Manual Pilot</button>
+    <div class="topbar-row">
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button class="ctrl" id="btn-back">← Setup</button>
+        <button class="ctrl primary" id="btn-toggle-mode">Switch to Game Mode</button>
+      </div>
+      <div class="kpi-strip">
+        <div class="kpi"><div class="k-lbl">MTOW</div><div class="k-val" id="k-mtow">--</div></div>
+        <div class="kpi"><div class="k-lbl">DGCA Class</div><div class="k-val" id="k-dgca">--</div></div>
+        <div class="kpi"><div class="k-lbl">Hot-High TWR</div><div class="k-val" id="k-twr">--</div></div>
+        <div class="kpi"><div class="k-lbl">Endurance</div><div class="k-val" id="k-end">--</div></div>
+        <div class="kpi"><div class="k-lbl">1-Motor-Out</div><div class="k-val" id="k-mfail">--</div></div>
+        <div class="kpi" id="kpi-score-box" style="display:none;"><div class="k-lbl">Game Score</div><div class="k-val ok" id="k-score">0 pts</div></div>
+      </div>
     </div>
-    <div class="kpi-strip">
-      <div class="kpi"><div class="k-lbl">MTOW</div><div class="k-val" id="k-mtow">--</div></div>
-      <div class="kpi"><div class="k-lbl">DGCA Class</div><div class="k-val" id="k-dgca">--</div></div>
-      <div class="kpi"><div class="k-lbl">Hot-High TWR</div><div class="k-val" id="k-twr">--</div></div>
-      <div class="kpi"><div class="k-lbl">Endurance</div><div class="k-val" id="k-end">--</div></div>
-      <div class="kpi"><div class="k-lbl">1-Motor-Out</div><div class="k-val" id="k-mfail">--</div></div>
-      <div class="kpi"><div class="k-lbl">Physics Basis</div><div class="k-val ok">6-DOF PID (Model B)</div></div>
-    </div>
+    <div class="parts-banner" id="active-parts-banner">Active Build: --</div>
   </div>
 
   <div id="sidebar">
@@ -305,6 +315,7 @@
       </div>
       <div class="btn-group">
         <button class="ctrl cam-btn" data-cam="free">Free 360°</button>
+        <button class="ctrl cam-btn" data-cam="third">3rd Person</button>
         <button class="ctrl cam-btn active" data-cam="chase">Chase Cam</button>
         <button class="ctrl cam-btn" data-cam="side">Side View</button>
         <button class="ctrl cam-btn" data-cam="truck">Fire Truck</button>
@@ -417,7 +428,7 @@ let physState = {
 let scene, camera, renderer, controls, uav, rotors = [], barrelGroup, aimLine, aerosolCloud;
 let fireLight, fireParticles = [], smokeParticles = [], windStreaks = [], lightBarRed, lightBarBlue, arcFlash;
 let truck, portablePad, buildingGroup, fireWindowPos = new THREE.Vector3(18, 32, 0), fireWinMat;
-let camMode = 'chase', missionRunning = false, simClock = 0, simSpeed = 1, fireIntensity = 1;
+let camMode = 'chase', missionRunning = false, simClock = 0, simSpeed = 1, fireIntensity = 1, gameScore = 0;
 let activeShots = [], trajPoints = [], trajLine;
 let keys = {}, threeInit = false;
 let prevUx = 0, prevUy = 2.38, prevUz = -1.2;
@@ -434,7 +445,8 @@ function resetSimState() {
     autoPhase: 0, phaseTimer: 0, shotFired: false,
     recoilTimer: 99, recoilFx: 0, recoilMy: 0
   };
-  missionRunning = false; simClock = 0; fireIntensity = 1;
+  missionRunning = false; simClock = 0; fireIntensity = 1; gameScore = 0;
+  document.getElementById('k-score').textContent = '0 pts';
   activeShots = []; trajPoints = [];
   if (trajLine) trajLine.visible = false;
   if (aimLine) aimLine.visible = false;
@@ -451,11 +463,12 @@ function resetSimState() {
 
 function updateModeUI() {
   const isMan = SIM.mode === 'Manual';
-  document.getElementById('btn-toggle-mode').textContent = isMan ? 'Switch to Auto Mission' : 'Switch to Manual Pilot';
+  document.getElementById('btn-toggle-mode').textContent = isMan ? 'Switch to Auto Mission' : 'Switch to Game Mode';
+  document.getElementById('kpi-score-box').style.display = isMan ? 'block' : 'none';
   document.getElementById('manual-pad').style.display = isMan ? 'block' : 'none';
   document.getElementById('btn-fire').style.display = (isMan && SIM.specs.hasLauncher) ? 'inline-block' : 'none';
   document.getElementById('hud-hint').textContent = isMan
-    ? 'WASD: Move • Q/E: Up/Down • ↑/↓: Aim • Space: Fire • Watch 11kV Wires!'
+    ? 'GAME MODE: WASD Move • Q/E Up/Down • ↑/↓ Aim • Space Fire • Put out fires to score!'
     : 'Drag to rotate 360° • Scroll to zoom • Closed-loop 6-DOF PID active';
 }
 
@@ -497,6 +510,9 @@ function initThree() {
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
   container.insertBefore(renderer.domElement, container.firstChild);
 
   controls = new OrbitControls(camera, renderer.domElement);
@@ -650,23 +666,45 @@ function rebuildDynamicScene() {
 
   while (uav.children.length) uav.remove(uav.children[0]);
   rotors = [];
-  uav.add(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.2, 12), new THREE.MeshToonMaterial({ color: 0x0f172a })));
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshToonMaterial({ color: 0xf97316 }));
-  cap.position.y = 0.08; uav.add(cap);
-  barrelGroup = new THREE.Group(); barrelGroup.position.set(0, -0.1, 0);
+  // Detailed carbon-fiber chassis + battery pack + landing skids + nav LEDs
+  const carbonMat = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.45, roughness: 0.35 });
+  const bodyPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.40, 0.16, 16), carbonMat);
+  bodyPlate.castShadow = true; uav.add(bodyPlate);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.2, roughness: 0.3 }));
+  cap.position.y = 0.07; uav.add(cap);
+  // Underslung Battery Pack
+  const battPack = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.22), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.5 }));
+  battPack.position.set(-0.08, -0.14, 0); uav.add(battPack);
+  // Landing Skids
+  const skidMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 });
+  for (const sz of [-0.26, 0.26]) {
+    const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.72, 8), skidMat);
+    skid.rotation.z = Math.PI / 2; skid.position.set(0, -0.34, sz); uav.add(skid);
+    for (const sx of [-0.18, 0.18]) {
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.26, 8), skidMat);
+      strut.position.set(sx, -0.21, sz); uav.add(strut);
+    }
+  }
+  barrelGroup = new THREE.Group(); barrelGroup.position.set(0.05, -0.10, 0);
   if (SIM.specs.hasLauncher) {
-    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.68, 12), new THREE.MeshToonMaterial({ color: 0xea580c }));
-    br.rotation.z = Math.PI / 2; br.position.set(0.26, 0, 0); barrelGroup.add(br);
+    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.68, 14), new THREE.MeshStandardMaterial({ color: 0xea580c, metalness: 0.6, roughness: 0.25 }));
+    br.rotation.z = Math.PI / 2; br.position.set(0.28, 0, 0); barrelGroup.add(br);
   }
   barrelGroup.rotation.z = THREE.MathUtils.degToRad(SIM.elev);
   uav.add(barrelGroup);
   const armR = SIM.specs.frame.wb / 2;
   for (let i = 0; i < SIM.specs.frame.rotors; i++) {
     const a = (i / SIM.specs.frame.rotors) * Math.PI * 2;
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(armR, 0.045, 0.055), new THREE.MeshToonMaterial({ color: 0x334155 }));
-    arm.position.set(Math.cos(a) * armR * 0.5, 0.03, Math.sin(a) * armR * 0.5); arm.rotation.y = -a; uav.add(arm);
-    const rot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.02, 16), new THREE.MeshBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.45 }));
-    rot.position.set(Math.cos(a) * armR, 0.09, Math.sin(a) * armR); uav.add(rot); rotors.push(rot);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(armR, 0.045, 0.055), carbonMat);
+    arm.position.set(Math.cos(a) * armR * 0.5, 0.03, Math.sin(a) * armR * 0.5); arm.rotation.y = -a; arm.castShadow = true; uav.add(arm);
+    const motorBell = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.06, 12), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.8, roughness: 0.2 }));
+    motorBell.position.set(Math.cos(a) * armR, 0.07, Math.sin(a) * armR); uav.add(motorBell);
+    // Nav LED (green front, red rear)
+    const ledCol = Math.cos(a) >= 0 ? 0x22c55e : 0xef4444;
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), new THREE.MeshBasicMaterial({ color: ledCol }));
+    led.position.set(Math.cos(a) * armR, 0.02, Math.sin(a) * armR); uav.add(led);
+    const rot = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.015, 20), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.38 }));
+    rot.position.set(Math.cos(a) * armR, 0.11, Math.sin(a) * armR); uav.add(rot); rotors.push(rot);
   }
 }
 
@@ -869,6 +907,10 @@ function stepPhysics6DOF(dt) {
     if (sh.pos.distanceTo(fireWindowPos) < 1.8) {
       fireIntensity = Math.max(0.08, fireIntensity - 0.55);
       aerosolCloud.material.opacity = 0.75;
+      if (SIM.mode === 'Manual') {
+        gameScore += 100;
+        document.getElementById('k-score').textContent = `${gameScore} pts`;
+      }
       document.getElementById('m-fire').textContent = fireIntensity < 0.25 ? 'SUPPRESSED' : 'SUPPRESSING';
       document.getElementById('m-fire').className = 'metric-val ok';
       scene.remove(sh.mesh); sh.age = 99;
@@ -940,7 +982,11 @@ function animate() {
   document.getElementById('m-rounds').textContent = `${SIM.specs.hasLauncher ? physState.roundsLeft : 'RECON'} / ${SIM.elev.toFixed(0)}°`;
   document.getElementById('m-volt').textContent = `${physState.vLoad.toFixed(1)} V (${Math.round(physState.soc * 100)}%)`;
 
-  if (camMode === 'chase') {
+  if (camMode === 'third') {
+    const targetCam = new THREE.Vector3(physState.pos.x - 4.4, physState.pos.y + 1.5, physState.pos.z);
+    camera.position.lerp(targetCam, 0.14);
+    controls.target.lerp(new THREE.Vector3(physState.pos.x + 6.5, physState.pos.y - 0.2, physState.pos.z), 0.16);
+  } else if (camMode === 'chase') {
     camera.position.x += dux; camera.position.y += duy; camera.position.z += duz;
     controls.target.x += dux; controls.target.y += duy; controls.target.z += duz;
   } else if (camMode === 'fpv' || camMode === 'thermal') {
@@ -953,7 +999,8 @@ function animate() {
 
 function snapCam(mode) {
   const ux = physState.pos.x, uy = physState.pos.y, uz = physState.pos.z, fx = SIM.standoff;
-  if (mode === 'chase') { camera.position.set(ux - 9.5, uy + 3.8, uz + 8.5); controls.target.set((ux + fx) * 0.45, uy, 0); }
+  if (mode === 'third') { camera.position.set(ux - 4.4, uy + 1.5, uz); controls.target.set(ux + 6.5, uy - 0.2, uz); }
+  else if (mode === 'chase') { camera.position.set(ux - 9.5, uy + 3.8, uz + 8.5); controls.target.set((ux + fx) * 0.45, uy, 0); }
   else if (mode === 'side') { camera.position.set(fx * 0.45, Math.max(12, uy * 0.65), 32); controls.target.set(fx * 0.5, uy * 0.6, 0); }
   else if (mode === 'truck') { camera.position.set(-6.5, 3.6, 7.5); controls.target.set(ux + 5, uy * 0.7, 0); }
   else if (mode === 'top') { camera.position.set(fx * 0.45, 58, 0.1); controls.target.set(fx * 0.45, 0, 0); }
@@ -990,6 +1037,11 @@ function syncFromUI(source) {
   document.getElementById('k-mfail').className = `k-val ${cfg.specs.mOutSafe ? 'ok' : 'bad'}`;
   document.getElementById('hud-scenario').textContent = `${cfg.droneType} | ${cfg.site} | ${cfg.scenario}`;
   document.getElementById('m-wind').textContent = `${cfg.wind.toFixed(1)} m/s`;
+  document.getElementById('active-parts-banner').innerHTML =
+    `<span><b>Frame:</b> ${cfg.specs.frame.name}</span>` +
+    `<span><b>Motors:</b> ${cfg.specs.motor.name}</span>` +
+    `<span><b>Battery:</b> ${cfg.specs.batt.name}</span>` +
+    `<span><b>Launcher:</b> ${cfg.specs.hasLauncher ? `${cfg.specs.launcher.name} (${cfg.mv} m/s, CG ${cfg.cgZ}cm)` : 'None (Recon)'}</span>`;
 
   if (threeInit) rebuildDynamicScene();
 }
@@ -1017,9 +1069,14 @@ document.getElementById('btn-back').addEventListener('click', () => {
 document.getElementById('btn-toggle-mode').addEventListener('click', () => {
   SIM.mode = SIM.mode === 'Manual' ? 'Auto' : 'Manual';
   updateModeUI();
-  if (SIM.mode === 'Manual' && !missionRunning) {
-    missionRunning = true;
-    document.getElementById('btn-play').textContent = '⏸ Pause';
+  if (SIM.mode === 'Manual') {
+    camMode = 'third';
+    document.querySelectorAll('.cam-btn').forEach(x => x.classList.toggle('active', x.dataset.cam === 'third'));
+    snapCam('third');
+    if (!missionRunning) {
+      missionRunning = true;
+      document.getElementById('btn-play').textContent = '⏸ Pause';
+    }
   }
   document.getElementById('sim-container').focus();
 });
