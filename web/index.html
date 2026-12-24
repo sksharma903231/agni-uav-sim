@@ -3,92 +3,116 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Agni UAS — Firefighting Mission & Physics Simulator</title>
+<title>Agni UAS — Firefighting Drone Engineering & 3D Simulator</title>
 <style>
   :root {
-    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --bg: #0b1120; --panel: #111827; --card: #1e293b; --border: #334155;
     --text: #f8fafc; --muted: #94a3b8; --accent: #0284c7; --accent-hi: #38bdf8;
     --ok: #22c55e; --warn: #f97316; --bad: #ef4444;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { background: var(--bg); color: var(--text); font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
 
-  #setup-screen { max-width: 1220px; margin: 0 auto; padding: 28px 20px; }
+  /* Setup Screen */
+  #setup-screen { max-width: 1240px; margin: 0 auto; padding: 28px 20px; }
   .brand-header { margin-bottom: 22px; }
-  .brand-header h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+  .brand-header h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
   .brand-header p { color: var(--muted); margin-top: 6px; font-size: 14px; }
   .setup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
-  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
-  .card h2 { font-size: 15px; font-weight: 700; color: var(--accent-hi); margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.05em; }
-  .field { margin-bottom: 12px; }
-  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+  .card h2 { font-size: 13px; font-weight: 700; color: var(--accent-hi); margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .field { margin-bottom: 11px; }
+  .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
   .field select, .field input[type=range] {
-    width: 100%; background: #0f172a; color: var(--text); border: 1px solid var(--border);
-    border-radius: 7px; padding: 8px 10px; font-size: 13px;
+    width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 7px 10px; font-size: 12px;
   }
-  .range-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--text); margin-bottom: 3px; }
+  .range-row { display: flex; justify-content: space-between; font-size: 11px; color: var(--text); margin-bottom: 3px; }
   .launch-btn {
-    margin-top: 20px; width: 100%; padding: 14px; font-size: 16px; font-weight: 700;
+    margin-top: 20px; width: 100%; padding: 14px; font-size: 15px; font-weight: 700;
     background: linear-gradient(135deg, #0284c7, #0369a1); color: #fff; border: none;
     border-radius: 10px; cursor: pointer;
   }
   .launch-btn:hover { background: linear-gradient(135deg, #0ea5e9, #0284c7); }
 
-  #sim-screen { display: none; height: 100vh; grid-template-columns: 310px 1fr; grid-template-rows: auto 1fr; }
+  /* Main Workspace */
+  #sim-screen { display: none; height: 100vh; grid-template-columns: 295px 1fr; grid-template-rows: auto 1fr; }
   #topbar {
-    grid-column: 1 / -1; background: #0b1120; border-bottom: 1px solid var(--border);
-    padding: 8px 16px; display: flex; flex-direction: column; gap: 6px;
+    grid-column: 1 / -1; background: #070b14; border-bottom: 1px solid var(--border);
+    padding: 8px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
   }
-  .topbar-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .parts-banner {
-    font-size: 11px; color: #cbd5e1; background: rgba(30, 41, 59, 0.75);
-    border: 1px solid #334155; border-radius: 6px; padding: 4px 10px;
-    display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+  .nav-tabs { display: flex; gap: 6px; align-items: center; }
+  .tab-btn {
+    background: var(--card); color: var(--muted); border: 1px solid var(--border);
+    border-radius: 7px; padding: 7px 14px; font-size: 12px; font-weight: 700; cursor: pointer;
   }
-  .parts-banner b { color: #38bdf8; }
-  .kpi-strip { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-  .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; }
-  .kpi .k-lbl { font-size: 9px; text-transform: uppercase; color: var(--muted); }
-  .kpi .k-val { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .kpi .k-val.ok { color: var(--ok); } .kpi .k-val.warn { color: var(--warn); } .kpi .k-val.bad { color: var(--bad); }
+  .tab-btn.active { background: var(--accent); border-color: var(--accent-hi); color: #fff; }
+  .status-pill {
+    font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 6px;
+    background: rgba(34, 197, 94, 0.15); color: var(--ok); border: 1px solid rgba(34, 197, 94, 0.4);
+  }
+  .status-pill.warn { background: rgba(249, 115, 22, 0.15); color: var(--warn); border-color: rgba(249, 115, 22, 0.4); }
+  .status-pill.bad { background: rgba(239, 68, 68, 0.15); color: var(--bad); border-color: rgba(239, 68, 68, 0.4); }
 
-  #sidebar { background: #111827; border-right: 1px solid var(--border); padding: 14px; overflow-y: auto; }
-  #sidebar h3 { font-size: 12px; text-transform: uppercase; color: var(--accent-hi); margin: 12px 0 8px; letter-spacing: 0.06em; }
+  #sidebar { background: var(--panel); border-right: 1px solid var(--border); padding: 14px; overflow-y: auto; }
+  #sidebar h3 { font-size: 11px; text-transform: uppercase; color: var(--accent-hi); margin: 14px 0 8px; letter-spacing: 0.06em; }
   #sidebar h3:first-child { margin-top: 0; }
 
-  #sim-container { position: relative; width: 100%; height: 100%; background: #87ceeb; overflow: hidden; outline: none; }
+  /* Developer Engineering Console Tab */
+  #dev-console { padding: 18px 22px; overflow-y: auto; background: var(--bg); }
+  .dev-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+  .dev-header h2 { font-size: 18px; font-weight: 800; }
+  .dev-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+  .spec-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 15px; }
+  .spec-card h3 {
+    font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--accent-hi); margin-bottom: 10px; border-bottom: 1px solid var(--border); padding-bottom: 6px;
+  }
+  .spec-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .spec-table td { padding: 5px 0; border-bottom: 1px solid rgba(51, 65, 85, 0.45); }
+  .spec-table tr:last-child td { border-bottom: none; }
+  .spec-table td:first-child { color: var(--muted); }
+  .spec-table td:last-child { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .val-ok { color: var(--ok); } .val-warn { color: var(--warn); } .val-bad { color: var(--bad); }
+  .warn-box {
+    margin-top: 16px; background: rgba(249, 115, 22, 0.1); border: 1px solid rgba(249, 115, 22, 0.4);
+    border-radius: 8px; padding: 12px 16px; font-size: 12px; color: #fed7aa;
+  }
+  .warn-box ul { margin-left: 18px; margin-top: 6px; }
+
+  /* Clean 3D Viewport Tab */
+  #sim-container { display: none; position: relative; width: 100%; height: 100%; background: #87ceeb; overflow: hidden; outline: none; }
   canvas { display: block; width: 100%; height: 100%; }
 
   .hud-top {
-    position: absolute; top: 14px; left: 14px; right: 14px;
+    position: absolute; top: 12px; left: 12px; right: 12px;
     display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; gap: 10px;
   }
   .hud-panel {
-    background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(8px);
-    border: 1.5px solid rgba(56, 189, 248, 0.45); border-radius: 10px;
-    padding: 9px 13px; pointer-events: auto; color: #f8fafc;
+    background: rgba(15, 23, 42, 0.84); backdrop-filter: blur(8px);
+    border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 9px;
+    padding: 8px 12px; pointer-events: auto; color: #f8fafc;
   }
   .phase-badge { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #38bdf8; }
-  .phase-title { font-size: 15px; font-weight: 800; margin-top: 2px; }
+  .phase-title { font-size: 14px; font-weight: 800; margin-top: 2px; }
   .phase-title.alert { color: #f87171; }
-  .hud-hint { font-size: 11px; color: #cbd5e1; margin-top: 3px; }
-  .hud-grid { display: grid; grid-template-columns: repeat(4, auto); gap: 8px 14px; }
+  .hud-grid { display: grid; grid-template-columns: repeat(4, auto); gap: 6px 14px; }
   .metric-label { font-size: 9px; text-transform: uppercase; color: #94a3b8; }
-  .metric-val { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .metric-val.warn { color: #fb923c; } .metric-val.ok { color: #4ade80; } .metric-val.bad { color: #f87171; }
+  .metric-val { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .metric-val.warn { color: #fb923c; } .metric-val.ok { color: #4ade80; }
 
   .controls-bar {
-    position: absolute; bottom: 14px; left: 14px; right: 14px;
+    position: absolute; bottom: 12px; left: 12px; right: 12px;
     display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; pointer-events: none;
   }
   .btn-group {
     display: flex; gap: 5px; flex-wrap: wrap; align-items: center; pointer-events: auto;
-    background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(8px);
-    border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 10px; padding: 6px 8px;
+    background: rgba(15, 23, 42, 0.86); backdrop-filter: blur(8px);
+    border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 9px; padding: 5px 8px;
   }
   button.ctrl {
     background: #1e293b; color: #e2e8f0; border: 1px solid #475569;
-    border-radius: 6px; padding: 6px 10px; font-size: 11px; font-weight: 600; cursor: pointer;
+    border-radius: 6px; padding: 5px 10px; font-size: 11px; font-weight: 600; cursor: pointer;
   }
   button.ctrl:hover { background: #334155; }
   button.ctrl.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
@@ -96,16 +120,16 @@
   button.ctrl.active { background: #f97316; border-color: #fb923c; color: #fff; }
 
   #manual-pad {
-    position: absolute; bottom: 118px; left: 14px; display: none;
+    position: absolute; bottom: 72px; left: 12px; display: none;
     background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.4);
-    border-radius: 10px; padding: 8px; gap: 6px; pointer-events: auto;
+    border-radius: 9px; padding: 7px; pointer-events: auto;
   }
   .pad-grid { display: grid; grid-template-columns: repeat(3, 42px); gap: 4px; }
-  .pad-btn { padding: 8px 4px; font-size: 11px; text-align: center; }
+  .pad-btn { padding: 7px 3px; font-size: 11px; text-align: center; }
 
   #crosshair {
     position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    width: 60px; height: 60px; border: 2px solid rgba(74, 222, 128, 0.85);
+    width: 58px; height: 58px; border: 2px solid rgba(74, 222, 128, 0.85);
     border-radius: 50%; pointer-events: none; display: none;
   }
   #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(74, 222, 128, 0.9); }
@@ -114,31 +138,32 @@
 
   .thermal-active canvas { filter: grayscale(100%) contrast(190%) brightness(95%) sepia(100%) hue-rotate(195deg) saturate(260%); }
   #thermal-hud {
-    position: absolute; top: 96px; left: 50%; transform: translateX(-50%);
+    position: absolute; top: 82px; left: 50%; transform: translateX(-50%);
     background: rgba(15, 23, 42, 0.88); border: 1.5px solid #f97316; color: #fed7aa;
     padding: 4px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; pointer-events: none; display: none;
   }
   #wire-alert {
-    position: absolute; top: 128px; left: 50%; transform: translateX(-50%);
+    position: absolute; top: 112px; left: 50%; transform: translateX(-50%);
     background: rgba(220, 38, 38, 0.92); border: 2px solid #facc15; color: #fff;
-    padding: 6px 14px; border-radius: 8px; font-size: 12px; font-weight: 800; pointer-events: none; display: none;
+    padding: 5px 12px; border-radius: 7px; font-size: 12px; font-weight: 800; pointer-events: none; display: none;
   }
   @media (max-width: 900px) {
-    #sim-screen { grid-template-columns: 1fr; grid-template-rows: auto auto 65vh; height: auto; }
+    #sim-screen { grid-template-columns: 1fr; grid-template-rows: auto auto 70vh; height: auto; }
   }
 </style>
 </head>
 <body>
 
+<!-- PRE-SIMULATION SETUP SCREEN -->
 <div id="setup-screen">
   <div class="brand-header">
-    <h1>Agni UAS — 6-DOF Firefighting Drone Physics Simulator</h1>
-    <p>Closed-loop 6-DOF rigid-body dynamics, thermal plume updrafts, 11kV wire hazard detection, and real-world part customization.</p>
+    <h1>Agni UAS — Drone Engineering & 3D Mission Simulator</h1>
+    <p>Configure airframe, propulsion, ESC, battery, launcher, and Indian environmental conditions—then inspect full developer telemetry or fly the 3D simulation.</p>
   </div>
 
   <div class="setup-grid">
     <div class="card">
-      <h2>1. Drone Class & Mode</h2>
+      <h2>1. Platform & Mission</h2>
       <div class="field">
         <label>Platform Class</label>
         <select id="s-drone-type">
@@ -148,10 +173,10 @@
         </select>
       </div>
       <div class="field">
-        <label>Flight Control Mode</label>
+        <label>Flight Mode</label>
         <select id="s-mode">
           <option value="Auto" selected>Auto-Programmed Mission (PID Waypoints)</option>
-          <option value="Manual">Game / Manual Pilot Mode (3rd-Person WASD + Space)</option>
+          <option value="Manual">Game / Manual Pilot Mode (3rd-Person WASD)</option>
         </select>
       </div>
       <div class="field">
@@ -172,7 +197,7 @@
     </div>
 
     <div class="card">
-      <h2>2. Indian City & Weather</h2>
+      <h2>2. Indian City & Environment</h2>
       <div class="field">
         <label>Preset Scenario</label>
         <select id="s-scenario">
@@ -197,11 +222,13 @@
     </div>
 
     <div class="card">
-      <h2>3. Real-World Hardware</h2>
+      <h2>3. Hardware Stack</h2>
       <div class="field"><label>Airframe</label><select id="s-frame"></select></div>
       <div class="field"><label>Motors</label><select id="s-motor"></select></div>
+      <div class="field"><label>Propellers</label><select id="s-prop"></select></div>
+      <div class="field"><label>ESC Rating</label><select id="s-esc"></select></div>
       <div class="field"><label>Battery Pack</label><select id="s-batt"></select></div>
-      <div class="field"><label>Pneumatic Launcher & Canister</label><select id="s-launcher"></select></div>
+      <div class="field"><label>Pneumatic Launcher</label><select id="s-launcher"></select></div>
       <div class="field">
         <div class="range-row"><span>Launcher Aim Angle (°)</span><span id="lbl-elev">8.0°</span></div>
         <input type="range" id="s-elev" min="-5" max="20" step="0.5" value="8" />
@@ -209,30 +236,33 @@
     </div>
   </div>
 
-  <button class="launch-btn" id="btn-enter-sim">🚀 Launch 6-DOF 3D Simulation</button>
+  <button class="launch-btn" id="btn-enter-sim">Open Engineering Console & 3D Simulator →</button>
 </div>
 
+<!-- WORKSPACE -->
 <div id="sim-screen">
   <div id="topbar">
-    <div class="topbar-row">
-      <div style="display:flex; gap:8px; align-items:center;">
-        <button class="ctrl" id="btn-back">← Setup</button>
-        <button class="ctrl primary" id="btn-toggle-mode">Switch to Game Mode</button>
-      </div>
-      <div class="kpi-strip">
-        <div class="kpi"><div class="k-lbl">MTOW</div><div class="k-val" id="k-mtow">--</div></div>
-        <div class="kpi"><div class="k-lbl">DGCA Class</div><div class="k-val" id="k-dgca">--</div></div>
-        <div class="kpi"><div class="k-lbl">Hot-High TWR</div><div class="k-val" id="k-twr">--</div></div>
-        <div class="kpi"><div class="k-lbl">Endurance</div><div class="k-val" id="k-end">--</div></div>
-        <div class="kpi"><div class="k-lbl">1-Motor-Out</div><div class="k-val" id="k-mfail">--</div></div>
-        <div class="kpi" id="kpi-score-box" style="display:none;"><div class="k-lbl">Game Score</div><div class="k-val ok" id="k-score">0 pts</div></div>
-      </div>
+    <div class="nav-tabs">
+      <button class="ctrl" id="btn-back">← Setup</button>
+      <button class="tab-btn active" id="tab-specs">📊 Drone Developer Specs</button>
+      <button class="tab-btn" id="tab-3d">🛩️ 3D Flight Simulator</button>
     </div>
-    <div class="parts-banner" id="active-parts-banner">Active Build: --</div>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <span class="status-pill" id="overall-status">NOMINAL</span>
+      <button class="ctrl primary" id="btn-toggle-mode">Switch to Game Mode</button>
+    </div>
   </div>
 
   <div id="sidebar">
-    <h3>Live Environment</h3>
+    <h3>Components</h3>
+    <div class="field"><label>Airframe</label><select id="live-frame"></select></div>
+    <div class="field"><label>Motors</label><select id="live-motor"></select></div>
+    <div class="field"><label>Propellers</label><select id="live-prop"></select></div>
+    <div class="field"><label>ESC</label><select id="live-esc"></select></div>
+    <div class="field"><label>Battery</label><select id="live-batt"></select></div>
+    <div class="field"><label>Launcher</label><select id="live-launcher"></select></div>
+
+    <h3>Environment & Tuning</h3>
     <div class="field">
       <div class="range-row"><span>Crosswind (m/s)</span><span id="l-wind">8.0</span></div>
       <input type="range" id="live-wind" min="0" max="15" step="0.5" value="8" />
@@ -249,12 +279,6 @@
       <div class="range-row"><span>Aim Angle (°)</span><span id="l-elev">8.0</span></div>
       <input type="range" id="live-elev" min="-5" max="20" step="0.5" value="8" />
     </div>
-
-    <h3>Swap Real Parts Live</h3>
-    <div class="field"><label>Airframe</label><select id="live-frame"></select></div>
-    <div class="field"><label>Motors</label><select id="live-motor"></select></div>
-    <div class="field"><label>Battery</label><select id="live-batt"></select></div>
-    <div class="field"><label>Launcher</label><select id="live-launcher"></select></div>
     <div class="field">
       <div class="range-row"><span>Muzzle Velocity (m/s)</span><span id="l-mv">26</span></div>
       <input type="range" id="live-mv" min="15" max="42" step="1" value="26" />
@@ -265,6 +289,47 @@
     </div>
   </div>
 
+  <!-- TAB 1: COMPLETE DRONE DEVELOPER ENGINEERING CONSOLE -->
+  <div id="dev-console">
+    <div class="dev-header">
+      <div>
+        <h2>Drone Developer Engineering & Propulsion Specification</h2>
+        <div style="font-size:12px; color:#94a3b8; margin-top:2px;" id="dev-subtitle">--</div>
+      </div>
+      <button class="ctrl primary" id="btn-go-3d">Launch 3D Flight View →</button>
+    </div>
+
+    <div class="dev-grid">
+      <div class="spec-card">
+        <h3>1. Rotor & Propeller Aerodynamics</h3>
+        <table class="spec-table" id="tbl-rotor"></table>
+      </div>
+      <div class="spec-card">
+        <h3>2. Motor, ESC & Powertrain</h3>
+        <table class="spec-table" id="tbl-power"></table>
+      </div>
+      <div class="spec-card">
+        <h3>3. Battery Stress & Endurance</h3>
+        <table class="spec-table" id="tbl-batt"></table>
+      </div>
+      <div class="spec-card">
+        <h3>4. Mass, 3D CG & Inertia Tensor</h3>
+        <table class="spec-table" id="tbl-mass"></table>
+      </div>
+      <div class="spec-card">
+        <h3>5. Control Authority & Recoil Dynamics</h3>
+        <table class="spec-table" id="tbl-ctrl"></table>
+      </div>
+      <div class="spec-card">
+        <h3>6. Ballistics, Environment & DGCA</h3>
+        <table class="spec-table" id="tbl-ball"></table>
+      </div>
+    </div>
+
+    <div class="warn-box" id="dev-warnings" style="display:none;"></div>
+  </div>
+
+  <!-- TAB 2: CLEAN 3D FLIGHT VIEWPORT -->
   <div id="sim-container" tabindex="0">
     <div id="crosshair"></div>
     <div id="thermal-hud">THERMAL IR CAM | HOTSPOT: 640°C | SMOKE PENETRATION ACTIVE</div>
@@ -274,7 +339,6 @@
       <div class="hud-panel">
         <div class="phase-badge" id="hud-scenario">SCENARIO</div>
         <div class="phase-title" id="hud-phase">READY FOR LAUNCH</div>
-        <div class="hud-hint" id="hud-hint">Drag to rotate 360° • Scroll to zoom</div>
       </div>
       <div class="hud-panel">
         <div class="hud-grid">
@@ -282,15 +346,14 @@
           <div><div class="metric-label">VSI / Spd</div><div class="metric-val" id="m-vsi">0.0 / 0.0</div></div>
           <div><div class="metric-label">Pitch / Roll</div><div class="metric-val" id="m-pitch">0.0° / 0.0°</div></div>
           <div><div class="metric-label">Motor Load</div><div class="metric-val" id="m-throttle">0%</div></div>
-          <div><div class="metric-label">Crosswind</div><div class="metric-val warn" id="m-wind">8.0 m/s</div></div>
-          <div><div class="metric-label">Rounds / Aim</div><div class="metric-val" id="m-rounds">4 / 8.0°</div></div>
+          <div><div class="metric-label">Rounds / Aim</div><div class="metric-val" id="m-rounds">4 / 8°</div></div>
           <div><div class="metric-label">Batt / SoC</div><div class="metric-val ok" id="m-volt">44.4 V</div></div>
           <div><div class="metric-label">Fire State</div><div class="metric-val warn" id="m-fire">ACTIVE</div></div>
+          <div id="hud-score-wrap" style="display:none;"><div class="metric-label">Score</div><div class="metric-val ok" id="k-score">0 pts</div></div>
         </div>
       </div>
     </div>
 
-    <!-- On-screen Manual Pilot D-Pad (also works with WASD/QE/Arrows/Space) -->
     <div id="manual-pad">
       <div class="pad-grid">
         <button class="ctrl pad-btn" data-key="KeyQ">▲Up</button>
@@ -318,7 +381,6 @@
         <button class="ctrl cam-btn" data-cam="third">3rd Person</button>
         <button class="ctrl cam-btn active" data-cam="chase">Chase Cam</button>
         <button class="ctrl cam-btn" data-cam="side">Side View</button>
-        <button class="ctrl cam-btn" data-cam="truck">Fire Truck</button>
         <button class="ctrl cam-btn" data-cam="top">Top-Down</button>
         <button class="ctrl cam-btn" data-cam="fpv">Aim FPV</button>
         <button class="ctrl cam-btn" data-cam="thermal">Thermal IR</button>
@@ -342,20 +404,31 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const CATALOG = {
   frames: [
-    { id: 'quad800', name: '800mm Carbon Quad (4-Rotor)', rotors: 4, wb: 0.80, mass: 1.95, dragA: 0.14 },
-    { id: 'hex1100', name: '1100mm Carbon Hex (6-Rotor)', rotors: 6, wb: 1.10, mass: 3.40, dragA: 0.22 },
-    { id: 'octo1250', name: '1250mm Carbon Octo (8-Rotor)', rotors: 8, wb: 1.25, mass: 4.30, dragA: 0.28 },
+    { id: 'quad800', name: '800mm Carbon Quad (4-Rotor)', rotors: 4, wb: 0.80, mass: 1.95, maxM: 12.0, dragA: 0.14, origin: 'IN', ndaa: true },
+    { id: 'hex1100', name: '1100mm Carbon Hex (6-Rotor)', rotors: 6, wb: 1.10, mass: 3.40, maxM: 25.0, dragA: 0.22, origin: 'IN', ndaa: true },
+    { id: 'octo1250', name: '1250mm Carbon Octo (8-Rotor)', rotors: 8, wb: 1.25, mass: 4.30, maxM: 32.0, dragA: 0.28, origin: 'IN', ndaa: true },
   ],
   motors: [
-    { id: 'm6010', name: '6010 130KV Recon (22")', mass: 0.217, thrustN: 44.1, eff: 12.1 },
-    { id: 'u8ii', name: 'U8 II 100KV (28")', mass: 0.323, thrustN: 72.6, eff: 11.2 },
-    { id: 'm8108', name: '8108 100KV Industrial (29")', mass: 0.353, thrustN: 78.5, eff: 10.8 },
-    { id: 'm9012', name: '9012 80KV Heavy (32")', mass: 0.495, thrustN: 103.0, eff: 10.1 },
+    { id: 'm6010', name: '6010 130KV Recon', kv: 130, mass: 0.165, maxI: 30, maxP: 1250, thrustN: 44.1, eff: 12.1, maxT: 115, origin: 'IN/TW', ndaa: true },
+    { id: 'u8ii', name: 'U8 II 100KV (8010)', kv: 100, mass: 0.238, maxI: 42, maxP: 1950, thrustN: 72.6, eff: 11.2, maxT: 120, origin: 'TW/CN', ndaa: false },
+    { id: 'm8108', name: '8108 100KV Industrial', kv: 100, mass: 0.255, maxI: 48, maxP: 2200, thrustN: 78.5, eff: 10.8, maxT: 130, origin: 'TW', ndaa: true },
+    { id: 'm9012', name: '9012 80KV Ultra-Heavy', kv: 80, mass: 0.360, maxI: 62, maxP: 2900, thrustN: 103.0, eff: 10.1, maxT: 135, origin: 'TW', ndaa: true },
+  ],
+  props: [
+    { id: 'p22', name: '22x6.6 CF Prop', diamM: 0.5588, pitchIn: 6.6, mass: 0.052, maxRpm: 6500, thrustScale: 0.86 },
+    { id: 'p28', name: '28x9.2 CF Folding', diamM: 0.7112, pitchIn: 9.2, mass: 0.085, maxRpm: 5200, thrustScale: 0.96 },
+    { id: 'p29', name: '29x9.5 High-Lift CF', diamM: 0.7366, pitchIn: 9.5, mass: 0.098, maxRpm: 5000, thrustScale: 1.00 },
+    { id: 'p32', name: '32x11 Heavy-Lift CF', diamM: 0.8128, pitchIn: 11.0, mass: 0.135, maxRpm: 4400, thrustScale: 1.12 },
+  ],
+  escs: [
+    { id: 'esc40', name: '40A 12S Industrial ESC', contA: 40, peakA: 55, eff: 0.96, mass: 0.045, ndaa: true },
+    { id: 'esc60', name: '60A 12S Sine-Wave FOC ESC', contA: 60, peakA: 80, eff: 0.97, mass: 0.068, ndaa: true },
+    { id: 'esc80', name: '80A 12S Heavy-Duty ESC', contA: 80, peakA: 110, eff: 0.97, mass: 0.092, ndaa: true },
   ],
   batteries: [
-    { id: 'b16', name: '12S 16Ah Li-Ion (3.05 kg)', mass: 3.05, wh: 710.4, vNom: 44.4, rInt: 0.030 },
-    { id: 'b22', name: '12S 22Ah Semi-Solid (4.10 kg)', mass: 4.10, wh: 976.8, vNom: 44.4, rInt: 0.024 },
-    { id: 'b30', name: '12S 30Ah Heavy LiPo (6.20 kg)', mass: 6.20, wh: 1332.0, vNom: 44.4, rInt: 0.016 },
+    { id: 'b16', name: '12S 16Ah Li-Ion', ah: 16, mass: 3.05, wh: 710.4, vNom: 44.4, rInt: 0.030, maxC: 8, ndaa: true },
+    { id: 'b22', name: '12S 22Ah Semi-Solid Li-Ion', ah: 22, mass: 4.10, wh: 976.8, vNom: 44.4, rInt: 0.024, maxC: 8, ndaa: true },
+    { id: 'b30', name: '12S 30Ah Heavy LiPo', ah: 30, mass: 6.20, wh: 1332.0, vNom: 44.4, rInt: 0.016, maxC: 15, ndaa: false },
   ],
   launchers: [
     { id: 'l4', name: '4-Shot HPA Launcher (26 m/s)', mass: 2.60, rounds: 4, mv: 26.0, len: 0.45, cgZ: 0.08 },
@@ -372,10 +445,14 @@ const CATALOG = {
 function fillSelect(id, items, defIdx = 0) {
   document.getElementById(id).innerHTML = items.map((x, i) => `<option value="${x.id}" ${i === defIdx ? 'selected' : ''}>${x.name}</option>`).join('');
 }
-fillSelect('s-frame', CATALOG.frames, 1); fillSelect('s-motor', CATALOG.motors, 2);
-fillSelect('s-batt', CATALOG.batteries, 1); fillSelect('s-launcher', CATALOG.launchers, 0);
-fillSelect('live-frame', CATALOG.frames, 1); fillSelect('live-motor', CATALOG.motors, 2);
-fillSelect('live-batt', CATALOG.batteries, 1); fillSelect('live-launcher', CATALOG.launchers, 0);
+for (const pfx of ['s-', 'live-']) {
+  fillSelect(pfx + 'frame', CATALOG.frames, 1);
+  fillSelect(pfx + 'motor', CATALOG.motors, 2);
+  fillSelect(pfx + 'prop', CATALOG.props, 2);
+  fillSelect(pfx + 'esc', CATALOG.escs, 1);
+  fillSelect(pfx + 'batt', CATALOG.batteries, 1);
+  fillSelect(pfx + 'launcher', CATALOG.launchers, 0);
+}
 
 for (const [inp, lbl, suf] of [['s-temp', 'lbl-temp', '°C'], ['s-alt', 'lbl-alt', ' m'], ['s-wind', 'lbl-wind', ' m/s'], ['s-elev', 'lbl-elev', '°']]) {
   document.getElementById(inp).addEventListener('input', e => { document.getElementById(lbl).textContent = e.target.value + suf; });
@@ -387,66 +464,240 @@ document.getElementById('s-scenario').addEventListener('change', e => {
   document.getElementById('s-wind').value = p.wind; document.getElementById('lbl-wind').textContent = p.wind + ' m/s';
 });
 
-function computeStaticSpecs(cfg) {
+function computeEngineeringSpecs(cfg) {
   const frame = CATALOG.frames.find(f => f.id === cfg.frameId);
   const motor = CATALOG.motors.find(m => m.id === cfg.motorId);
+  const prop = CATALOG.props.find(p => p.id === cfg.propId);
+  const esc = CATALOG.escs.find(e => e.id === cfg.escId);
   const batt = CATALOG.batteries.find(b => b.id === cfg.battId);
   const launcher = CATALOG.launchers.find(l => l.id === cfg.launcherId);
+
   const hasLauncher = cfg.droneType !== 'Scout';
   const rounds = hasLauncher ? launcher.rounds : 0;
   const canisterMass = 1.50;
-  const dryMass = frame.mass + frame.rotors * motor.mass + batt.mass + (hasLauncher ? launcher.mass : 0) + 1.35;
-  const mtow = dryMass + rounds * canisterMass;
+  const payloadMass = rounds * canisterMass;
+  const avionicsMass = 1.35;
+  const dryMass = frame.mass + frame.rotors * (motor.mass + prop.mass + esc.mass) + batt.mass + (hasLauncher ? launcher.mass : 0) + avionicsMass;
+  const mtow = dryMass + payloadMass;
+
+  // Atmosphere
   const pAlt = 101325 * Math.pow(1 - (0.0065 * cfg.alt) / 288.15, 9.80665 / (287.058 * 0.0065));
   const rho = pAlt / (287.058 * (cfg.temp + 273.15));
   const rhoRatio = rho / 1.225;
-  const availThrust = frame.rotors * motor.thrustN * rhoRatio;
-  const twr = availThrust / (mtow * 9.80665);
+
+  // Rotor & Prop Aerodynamics
+  const maxThrustPerRotorN = motor.thrustN * prop.thrustScale * rhoRatio;
+  const availThrust = frame.rotors * maxThrustPerRotorN;
+  const hoverThrustN = mtow * 9.80665;
+  const twr = availThrust / hoverThrustN;
+  const hoverThrottle = Math.min(1.0, Math.sqrt(1.0 / Math.max(0.1, twr))); // thrust ~ RPM^2
+  const maxRpmLoaded = motor.kv * batt.vNom * 0.88;
+  const hoverRpm = maxRpmLoaded * hoverThrottle;
+  const tipSpeedHover = Math.PI * prop.diamM * (hoverRpm / 60);
+  const tipSpeedMax = Math.PI * prop.diamM * (maxRpmLoaded / 60);
+  const totalDiskArea = frame.rotors * Math.PI * Math.pow(prop.diamM / 2, 2);
+  const diskLoadingKgM2 = mtow / totalDiskArea;
   const mOutTwr = frame.rotors >= 6 ? ((frame.rotors - 1) / frame.rotors) * twr : 0;
   const mOutSafe = frame.rotors >= 6 && mOutTwr >= 1.15;
-  const hoverW = (mtow * 1000) / (motor.eff * Math.sqrt(rhoRatio)) + 55;
-  const disc = batt.vNom * batt.vNom - 4 * batt.rInt * hoverW;
-  const hoverI = disc > 0 ? (batt.vNom - Math.sqrt(disc)) / (2 * batt.rInt) : hoverW / batt.vNom;
-  const endurance = ((batt.wh * 0.80) / (hoverW + hoverI * hoverI * batt.rInt)) * 60;
-  return { frame, motor, batt, launcher, hasLauncher, rounds, canisterMass, dryMass, mtow, rho, availThrust, twr, mOutTwr, mOutSafe, endurance };
+
+  // Powertrain, ESC & Battery
+  const hoverEff = motor.eff * Math.sqrt(rhoRatio) * esc.eff;
+  const hoverPowerW = (mtow * 1000) / hoverEff + 55.0;
+  const disc = batt.vNom * batt.vNom - 4 * batt.rInt * hoverPowerW;
+  const hoverCurrentTotal = disc > 0 ? (batt.vNom - Math.sqrt(disc)) / (2 * batt.rInt) : hoverPowerW / batt.vNom;
+  const hoverCurrentPerMotor = hoverCurrentTotal / frame.rotors;
+  const peakCurrentPerMotor = hoverCurrentPerMotor * 2.25; // recoil + wind gust burst
+  const escLoadPct = (peakCurrentPerMotor / esc.contA) * 100;
+  const vLoad = batt.vNom - hoverCurrentTotal * batt.rInt;
+  const vSag = batt.vNom - vLoad;
+  const i2rHeatW = hoverCurrentTotal * hoverCurrentTotal * batt.rInt;
+  const hoverC = hoverCurrentTotal / batt.ah;
+  const peakC = (peakCurrentPerMotor * frame.rotors) / batt.ah;
+  const endurance = ((batt.wh * 0.80) / (hoverPowerW + i2rHeatW)) * 60;
+
+  // 3D CG & Inertia Tensor
+  const rArm = frame.wb / 2;
+  const Ixx = Math.max(0.35, 0.25 * mtow * rArm * rArm);
+  const Iyy = Ixx;
+  const Izz = Math.max(0.55, 0.45 * mtow * rArm * rArm);
+  const cgZ_loaded_cm = -((hasLauncher ? (launcher.mass + payloadMass) * cfg.cgZ : 0) + batt.mass * 10) / mtow;
+  const cgZ_empty_cm = -((hasLauncher ? launcher.mass * cfg.cgZ : 0) + batt.mass * 10) / dryMass;
+
+  // Recoil & Ballistics
+  const pulseS = Math.max(0.025, launcher.len / (0.5 * cfg.mv));
+  const impulseNs = canisterMass * cfg.mv;
+  const fRec = impulseNs / pulseS;
+  const mRecNm = fRec * (cfg.cgZ / 100);
+  const maxCtrlNm = 0.35 * Math.max(10, availThrust - hoverThrustN) * rArm;
+  const satPct = Math.min(100, (mRecNm / Math.max(1, maxCtrlNm)) * 100);
+
+  let rx = 0, rvx = 0, th = 0, rq = 0, peakPitch = 0, peakRate = 0, settleT = 0;
+  const mAfter = Math.max(dryMass, mtow - canisterMass);
+  for (let i = 1; i <= 400; i++) {
+    const ti = i * 0.01;
+    const extF = ti <= pulseS ? -fRec : 0, extM = ti <= pulseS ? mRecNm : 0;
+    const thCmd = THREE.MathUtils.clamp(0.9 * rx + 1.8 * rvx, -0.35, 0.35);
+    const tau = THREE.MathUtils.clamp(24 * Iyy * (thCmd - th) - 8 * Iyy * rq, -maxCtrlNm, maxCtrlNm);
+    rvx += ((extF - mAfter * 9.80665 * Math.sin(th) - 0.8 * rvx) / mAfter) * 0.01;
+    rx += rvx * 0.01;
+    rq += ((extM + tau) / Iyy) * 0.01;
+    th += rq * 0.01;
+    const pDeg = Math.abs(THREE.MathUtils.radToDeg(th));
+    const rDegS = Math.abs(THREE.MathUtils.radToDeg(rq));
+    if (pDeg > peakPitch) peakPitch = pDeg;
+    if (rDegS > peakRate) peakRate = rDegS;
+    if (pDeg > 1.5) settleT = ti;
+  }
+
+  // Ballistics
+  const dt = 0.01, areaF = Math.PI * 0.055 * 0.055, areaS = 0.11 * 0.26;
+  const elevR = THREE.MathUtils.degToRad(cfg.elev);
+  let bx = 0, by = 0, bz = 0, bvx = cfg.mv * Math.cos(elevR), bvy = 0, bvz = cfg.mv * Math.sin(elevR), bt = 0;
+  while (bx < cfg.standoff && bt < 3.0) {
+    const vzAir = bx < 1.2 ? -6.5 : 0;
+    const ax = -(0.5 * rho * 0.47 * areaF * Math.abs(bvx) * bvx) / canisterMass;
+    const ay = -(0.5 * rho * 1.15 * areaS * Math.abs(bvy - cfg.wind) * (bvy - cfg.wind)) / canisterMass;
+    const az = -9.80665 - (0.5 * rho * 1.15 * areaS * Math.abs(bvz - vzAir) * (bvz - vzAir)) / canisterMass;
+    bvx += ax * dt; bvy += ay * dt; bvz += az * dt;
+    bx += bvx * dt; by += bvy * dt; bz += bvz * dt; bt += dt;
+  }
+
+  // Max wind capability (at 25° max tilt)
+  const maxWindMps = Math.sqrt((hoverThrustN * Math.tan(THREE.MathUtils.degToRad(25))) / (0.5 * rho * 1.1 * frame.dragA + 0.18 * mtow));
+  const reqBankDeg = THREE.MathUtils.radToDeg(Math.atan(0.018 * cfg.wind * (1 + 0.04 * Math.abs(cfg.wind))));
+
+  // Warnings & Status
+  const warnings = [];
+  let status = 'NOMINAL';
+  if (mtow > frame.maxM) { warnings.push(`MTOW (${mtow.toFixed(1)} kg) exceeds frame limit (${frame.maxM} kg).`); status = 'INVALID'; }
+  if (twr < 1.8) { warnings.push(`TWR (${twr.toFixed(2)}) too low for safe recovery.`); status = 'INVALID'; }
+  else if (twr < 2.2) { warnings.push(`TWR (${twr.toFixed(2)}) below recommended 2.2 margin for 45°C/recoil.`); if (status === 'NOMINAL') status = 'CAUTION'; }
+  if (mtow > 25.0) { warnings.push(`MTOW (${mtow.toFixed(1)} kg) crosses 25 kg DGCA Small cliff.`); if (status === 'NOMINAL') status = 'CAUTION'; }
+  if (!mOutSafe) { warnings.push(`No 1-Motor-Out redundancy (Residual TWR: ${mOutTwr.toFixed(2)}).`); if (status === 'NOMINAL') status = 'CAUTION'; }
+  if (peakCurrentPerMotor > esc.contA) { warnings.push(`Peak motor current (${peakCurrentPerMotor.toFixed(1)} A) exceeds ESC continuous (${esc.contA} A).`); if (status === 'NOMINAL') status = 'CAUTION'; }
+  if (maxRpmLoaded > prop.maxRpm) { warnings.push(`Max RPM (${Math.round(maxRpmLoaded)}) exceeds prop limit (${prop.maxRpm} RPM).`); status = 'INVALID'; }
+  if (!motor.ndaa || !batt.ndaa) { warnings.push(`Contains non-NDAA / restricted-origin parts (may block GeM tenders).`); if (status === 'NOMINAL') status = 'CAUTION'; }
+
+  return {
+    frame, motor, prop, esc, batt, launcher, hasLauncher, rounds, canisterMass, payloadMass, dryMass, mtow,
+    rho, rhoRatio, maxThrustPerRotorN, availThrust, hoverThrustN, twr, hoverThrottle, hoverRpm, maxRpmLoaded,
+    tipSpeedHover, tipSpeedMax, totalDiskArea, diskLoadingKgM2, mOutTwr, mOutSafe,
+    hoverEff, hoverPowerW, hoverCurrentTotal, hoverCurrentPerMotor, peakCurrentPerMotor, escLoadPct,
+    vLoad, vSag, i2rHeatW, hoverC, peakC, endurance,
+    Ixx, Iyy, Izz, cgZ_loaded_cm, cgZ_empty_cm,
+    impulseNs, fRec, mRecNm, maxCtrlNm, satPct, peakPitch, peakRate, settleT,
+    bt, by, bz, hit: Math.abs(by) <= 0.5 && Math.abs(bz) <= 0.5, maxWindMps, reqBankDeg,
+    warnings, status
+  };
 }
 
-// --- Real-Time 6-DOF Rigid-Body & PID State ---
+function renderDevConsole(cfg) {
+  const s = cfg.specs;
+  const row = (k, v, cls = '') => `<tr><td>${k}</td><td class="${cls}">${v}</td></tr>`;
+
+  document.getElementById('dev-subtitle').textContent =
+    `${cfg.droneType} | ${cfg.site} | ${cfg.scenario} (${cfg.temp}°C, ${cfg.alt} m AMSL, ρ=${s.rho.toFixed(3)} kg/m³)`;
+
+  const pill = document.getElementById('overall-status');
+  pill.textContent = s.status;
+  pill.className = `status-pill ${s.status === 'NOMINAL' ? '' : s.status === 'CAUTION' ? 'warn' : 'bad'}`;
+
+  document.getElementById('tbl-rotor').innerHTML = [
+    row('Rotor Configuration', `${s.frame.rotors}-Rotor (${s.frame.wb} m WB)`),
+    row('Propeller Size', `${s.prop.name} (${(s.prop.diamM * 39.37).toFixed(0)}")`),
+    row('Hover Fan Speed', `${Math.round(s.hoverRpm)} RPM`),
+    row('Max Fan Speed (Loaded)', `${Math.round(s.maxRpmLoaded)} / ${s.prop.maxRpm} RPM`, s.maxRpmLoaded > s.prop.maxRpm ? 'val-bad' : 'val-ok'),
+    row('Prop Tip Speed (Hover / Max)', `${s.tipSpeedHover.toFixed(0)} / ${s.tipSpeedMax.toFixed(0)} m/s`, s.tipSpeedMax > 210 ? 'val-warn' : ''),
+    row('Total Swept Disk Area', `${s.totalDiskArea.toFixed(2)} m²`),
+    row('Disk Loading', `${s.diskLoadingKgM2.toFixed(2)} kg/m²`),
+    row('Max Thrust / Rotor (Ambient)', `${(s.maxThrustPerRotorN / 9.80665).toFixed(2)} kgf (${s.maxThrustPerRotorN.toFixed(1)} N)`),
+    row('Hover Throttle %', `${(s.hoverThrottle * 100).toFixed(1)}%`),
+  ].join('');
+
+  document.getElementById('tbl-power').innerHTML = [
+    row('Motor Spec', `${s.motor.name} (${s.motor.kv} KV)`),
+    row('ESC Spec', `${s.esc.name} (${s.esc.contA}A / ${s.esc.peakA}A)`),
+    row('Hot-High TWR', `${s.twr.toFixed(2)} : 1`, s.twr >= 2.2 ? 'val-ok' : s.twr >= 1.8 ? 'val-warn' : 'val-bad'),
+    row('1-Motor-Out Residual TWR', s.mOutSafe ? `${s.mOutTwr.toFixed(2)} (SAFE)` : `${s.mOutTwr.toFixed(2)} (FAIL)`, s.mOutSafe ? 'val-ok' : 'val-bad'),
+    row('Hover Efficiency (Derated)', `${s.hoverEff.toFixed(2)} g/W`),
+    row('Total Hover Power', `${s.hoverPowerW.toFixed(0)} W`),
+    row('Current / Motor (Hover / Peak)', `${s.hoverCurrentPerMotor.toFixed(1)} A / ${s.peakCurrentPerMotor.toFixed(1)} A`),
+    row('ESC Peak Load %', `${s.escLoadPct.toFixed(0)}% of ${s.esc.contA} A`, s.escLoadPct > 100 ? 'val-bad' : 'val-ok'),
+  ].join('');
+
+  document.getElementById('tbl-batt').innerHTML = [
+    row('Battery Pack', s.batt.name),
+    row('Nominal / Loaded Voltage', `${s.batt.vNom.toFixed(1)} V / ${s.vLoad.toFixed(1)} V`),
+    row('Voltage Sag (ΔV)', `-${s.vSag.toFixed(2)} V @ ${s.hoverCurrentTotal.toFixed(1)} A`),
+    row('Internal I²R Heat Loss', `${s.i2rHeatW.toFixed(0)} W`),
+    row('Discharge Rate (Hover / Peak)', `${s.hoverC.toFixed(2)}C / ${s.peakC.toFixed(2)}C (Max ${s.batt.maxC}C)`),
+    row('Usable Energy (80% DoD)', `${(s.batt.wh * 0.8).toFixed(0)} Wh`),
+    row('Hover Endurance (Model B)', `${s.endurance.toFixed(1)} ± ${(s.endurance * 0.12).toFixed(1)} min`),
+  ].join('');
+
+  document.getElementById('tbl-mass').innerHTML = [
+    row('Airframe + Avionics Mass', `${(s.frame.mass + 1.35).toFixed(2)} kg`),
+    row('Propulsion Group (M+P+ESC)', `${(s.frame.rotors * (s.motor.mass + s.prop.mass + s.esc.mass)).toFixed(2)} kg`),
+    row('Dry Mass (No Canisters)', `${s.dryMass.toFixed(2)} kg`),
+    row('Payload Mass', `${s.payloadMass.toFixed(2)} kg (${((s.payloadMass / s.mtow) * 100).toFixed(1)}%)`),
+    row('Takeoff Mass (MTOW)', `${s.mtow.toFixed(2)} kg`, s.mtow <= 25 ? 'val-ok' : 'val-warn'),
+    row('Vertical CG (Loaded → Empty)', `${s.cgZ_loaded_cm.toFixed(1)} cm → ${s.cgZ_empty_cm.toFixed(1)} cm`),
+    row('Inertia (Ixx / Iyy / Izz)', `${s.Ixx.toFixed(2)} / ${s.Iyy.toFixed(2)} / ${s.Izz.toFixed(2)} kg·m²`),
+  ].join('');
+
+  document.getElementById('tbl-ctrl').innerHTML = [
+    row('Launcher & Muzzle Velocity', s.hasLauncher ? `${cfg.mv} m/s (${s.rounds} rounds)` : 'None (Recon)'),
+    row('Launch Recoil Impulse', `${s.impulseNs.toFixed(1)} N·s (${s.fRec.toFixed(0)} N peak)`),
+    row('Off-CG Pitch Torque', `${s.mRecNm.toFixed(1)} N·m (@ ${cfg.cgZ} cm Z)`),
+    row('Control Authority Limit', `${s.maxCtrlNm.toFixed(1)} N·m`),
+    row('Recoil Motor Saturation', `${s.satPct.toFixed(0)}%`, s.satPct > 90 ? 'val-bad' : 'val-ok'),
+    row('Peak Pitch / Angular Rate', `${s.peakPitch.toFixed(1)}° / ${s.peakRate.toFixed(0)} °/s`, s.peakPitch > 22 ? 'val-warn' : ''),
+    row('Attitude Settling Time', `${s.settleT.toFixed(2)} s`),
+  ].join('');
+
+  document.getElementById('tbl-ball').innerHTML = [
+    row('Air Density (ρ / ISA Ratio)', `${s.rho.toFixed(3)} kg/m³ (${(s.rhoRatio * 100).toFixed(1)}%)`),
+    row('Required Wind Bank Angle', `${s.reqBankDeg.toFixed(1)}° (@ ${cfg.wind} m/s)`),
+    row('Max Wind Hold (@ 25° tilt)', `${s.maxWindMps.toFixed(1)} m/s`),
+    row('Canister Flight Time', `${s.bt.toFixed(2)} s (@ ${cfg.standoff} m)`),
+    row('Ballistic Error (ΔY / ΔZ)', `${s.by >= 0 ? '+' : ''}${s.by.toFixed(2)} m / ${s.bz >= 0 ? '+' : ''}${s.bz.toFixed(2)} m`, s.hit ? 'val-ok' : 'val-warn'),
+    row('DGCA Category (2021 Rules)', s.mtow <= 25 ? 'Small (≤ 25 kg)' : 'Medium (> 25 kg)', s.mtow <= 25 ? 'val-ok' : 'val-warn'),
+    row('GeM / NDAA Compliance', (s.motor.ndaa && s.batt.ndaa) ? 'Compliant' : 'Non-Compliant (CN/Restricted)', (s.motor.ndaa && s.batt.ndaa) ? 'val-ok' : 'val-warn'),
+  ].join('');
+
+  const wb = document.getElementById('dev-warnings');
+  if (s.warnings.length) {
+    wb.style.display = 'block';
+    wb.innerHTML = `<b>Engineering & Regulatory Warnings:</b><ul>${s.warnings.map(w => `<li>${w}</li>`).join('')}</ul>`;
+  } else {
+    wb.style.display = 'none';
+  }
+}
+
+// --- 6-DOF Physics & Three.js Scene ---
 let SIM = null;
 let physState = {
-  pos: new THREE.Vector3(0, 2.38, -1.2),
-  vel: new THREE.Vector3(),
-  roll: 0, pitch: 0, yaw: 0, // radians
-  p: 0, q: 0, r: 0, // angular rates rad/s
-  soc: 1.0, vLoad: 44.4, throttle: 0.0,
-  crashed: false, crashReason: '', arcTimer: 0,
-  roundsLeft: 4, mass: 20.0,
-  autoPhase: 0, phaseTimer: 0, shotFired: false,
-  recoilTimer: 99, recoilFx: 0, recoilMy: 0
+  pos: new THREE.Vector3(0, 2.38, -1.2), vel: new THREE.Vector3(),
+  roll: 0, pitch: 0, yaw: 0, p: 0, q: 0, r: 0,
+  soc: 1.0, vLoad: 44.4, throttle: 0.0, crashed: false, crashReason: '', arcTimer: 0,
+  roundsLeft: 4, mass: 20.0, autoPhase: 0, phaseTimer: 0, shotFired: false, recoilTimer: 99, recoilFx: 0, recoilMy: 0
 };
-
 let scene, camera, renderer, controls, uav, rotors = [], barrelGroup, aimLine, aerosolCloud;
 let fireLight, fireParticles = [], smokeParticles = [], windStreaks = [], lightBarRed, lightBarBlue, arcFlash;
 let truck, portablePad, buildingGroup, fireWindowPos = new THREE.Vector3(18, 32, 0), fireWinMat;
 let camMode = 'chase', missionRunning = false, simClock = 0, simSpeed = 1, fireIntensity = 1, gameScore = 0;
-let activeShots = [], trajPoints = [], trajLine;
-let keys = {}, threeInit = false;
+let activeShots = [], trajPoints = [], trajLine, keys = {}, threeInit = false;
 let prevUx = 0, prevUy = 2.38, prevUz = -1.2;
 
 function resetSimState() {
   const baseAlt = SIM.access === 'Narrow' ? 0.25 : 2.38;
   physState = {
-    pos: new THREE.Vector3(0, baseAlt, -1.2),
-    vel: new THREE.Vector3(),
+    pos: new THREE.Vector3(0, baseAlt, -1.2), vel: new THREE.Vector3(),
     roll: 0, pitch: 0, yaw: 0, p: 0, q: 0, r: 0,
-    soc: 1.0, vLoad: SIM.specs.batt.vNom, throttle: 0,
-    crashed: false, crashReason: '', arcTimer: 0,
-    roundsLeft: SIM.specs.rounds, mass: SIM.specs.mtow,
-    autoPhase: 0, phaseTimer: 0, shotFired: false,
-    recoilTimer: 99, recoilFx: 0, recoilMy: 0
+    soc: 1.0, vLoad: SIM.specs.batt.vNom, throttle: 0, crashed: false, crashReason: '', arcTimer: 0,
+    roundsLeft: SIM.specs.rounds, mass: SIM.specs.mtow, autoPhase: 0, phaseTimer: 0, shotFired: false, recoilTimer: 99, recoilFx: 0, recoilMy: 0
   };
   missionRunning = false; simClock = 0; fireIntensity = 1; gameScore = 0;
-  document.getElementById('k-score').textContent = '0 pts';
   activeShots = []; trajPoints = [];
   if (trajLine) trajLine.visible = false;
   if (aimLine) aimLine.visible = false;
@@ -457,42 +708,31 @@ function resetSimState() {
   document.getElementById('hud-phase').textContent = 'READY ON LAUNCH PAD';
   document.getElementById('m-fire').textContent = 'ACTIVE';
   document.getElementById('m-fire').className = 'metric-val warn';
-  document.getElementById('btn-play').textContent = SIM.mode === 'Manual' ? '▶ Take Off (Manual)' : '▶ Start Mission';
+  document.getElementById('k-score').textContent = '0 pts';
+  document.getElementById('btn-play').textContent = SIM.mode === 'Manual' ? '▶ Take Off' : '▶ Start Mission';
   updateModeUI();
 }
 
 function updateModeUI() {
   const isMan = SIM.mode === 'Manual';
   document.getElementById('btn-toggle-mode').textContent = isMan ? 'Switch to Auto Mission' : 'Switch to Game Mode';
-  document.getElementById('kpi-score-box').style.display = isMan ? 'block' : 'none';
+  document.getElementById('hud-score-wrap').style.display = isMan ? 'block' : 'none';
   document.getElementById('manual-pad').style.display = isMan ? 'block' : 'none';
   document.getElementById('btn-fire').style.display = (isMan && SIM.specs.hasLauncher) ? 'inline-block' : 'none';
-  document.getElementById('hud-hint').textContent = isMan
-    ? 'GAME MODE: WASD Move • Q/E Up/Down • ↑/↓ Aim • Space Fire • Put out fires to score!'
-    : 'Drag to rotate 360° • Scroll to zoom • Closed-loop 6-DOF PID active';
 }
 
 function fireCanister() {
   if (physState.crashed || !SIM.specs.hasLauncher || physState.roundsLeft <= 0) return;
   physState.roundsLeft -= 1;
   physState.mass = Math.max(SIM.specs.dryMass, physState.mass - SIM.specs.canisterMass);
-
-  // Real pneumatic recoil impulse
   const pulseS = Math.max(0.025, SIM.specs.launcher.len / (0.5 * SIM.mv));
   const fRec = (SIM.specs.canisterMass * SIM.mv) / pulseS;
-  physState.recoilTimer = pulseS;
-  physState.recoilFx = -fRec;
-  physState.recoilMy = fRec * (SIM.cgZ / 100);
+  physState.recoilTimer = pulseS; physState.recoilFx = -fRec; physState.recoilMy = fRec * (SIM.cgZ / 100);
 
   const elevR = THREE.MathUtils.degToRad(SIM.elev) + physState.pitch;
-  const vx = SIM.mv * Math.cos(elevR) + physState.vel.x;
-  const vy = SIM.mv * Math.sin(elevR) + physState.vel.y;
-  const vz = physState.vel.z;
-
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.26, 12), new THREE.MeshToonMaterial({ color: 0xdc2626 }));
-  mesh.rotation.z = Math.PI / 2;
-  scene.add(mesh);
-
+  const vx = SIM.mv * Math.cos(elevR) + physState.vel.x, vy = SIM.mv * Math.sin(elevR) + physState.vel.y, vz = physState.vel.z;
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.26, 12), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+  mesh.rotation.z = Math.PI / 2; scene.add(mesh);
   trajPoints = [physState.pos.clone()];
   activeShots.push({ pos: physState.pos.clone().add(new THREE.Vector3(0.4, -0.1, 0)), vel: new THREE.Vector3(vx, vy, vz), mesh, age: 0 });
 }
@@ -505,7 +745,7 @@ function initThree() {
   scene.background = new THREE.Color(0x87ceeb);
   scene.fog = new THREE.Fog(0xbfe6f7, 75, 240);
 
-  camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 400);
+  camera = new THREE.PerspectiveCamera(50, Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight), 0.1, 400);
   renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -531,11 +771,11 @@ function initThree() {
   const sun = new THREE.DirectionalLight(0xfffbeb, 1.65);
   sun.position.set(-30, 55, 28); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); scene.add(sun);
 
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshToonMaterial({ color: 0x65a30d }));
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.9 }));
   grass.rotation.x = -Math.PI / 2; grass.receiveShadow = true; scene.add(grass);
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(14, 240), new THREE.MeshToonMaterial({ color: 0x334155 }));
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(14, 240), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 }));
   road.rotation.x = -Math.PI / 2; road.position.set(-1, 0.02, 0); road.receiveShadow = true; scene.add(road);
-  const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(6, 0.18, 240), new THREE.MeshToonMaterial({ color: 0xcbd5e1 }));
+  const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(6, 0.18, 240), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.8 }));
   sidewalk.position.set(9, 0.09, 0); scene.add(sidewalk);
   for (let z = -80; z <= 80; z += 8) {
     const st = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 3.6), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
@@ -543,16 +783,15 @@ function initThree() {
   }
   for (const tz of [-22, -12, 12, 22]) {
     const tg = new THREE.Group();
-    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 2.2, 8), new THREE.MeshToonMaterial({ color: 0x78350f }));
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 2.2, 8), new THREE.MeshStandardMaterial({ color: 0x78350f }));
     tr.position.y = 1.1; tg.add(tr);
-    const lf = new THREE.Mesh(new THREE.SphereGeometry(1.7, 10, 10), new THREE.MeshToonMaterial({ color: 0x16a34a }));
+    const lf = new THREE.Mesh(new THREE.SphereGeometry(1.7, 12, 12), new THREE.MeshStandardMaterial({ color: 0x15803d }));
     lf.position.y = 3.1; tg.add(lf);
     tg.position.set(-11, 0, tz); scene.add(tg);
   }
 
-  // Overhead 11kV Power Lines at X=5.5, Y=7.4
   for (const pz of [-18, 18]) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 8.2, 10), new THREE.MeshToonMaterial({ color: 0x475569 }));
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 8.2, 10), new THREE.MeshStandardMaterial({ color: 0x475569 }));
     pole.position.set(5.5, 4.1, pz); scene.add(pole);
   }
   for (const wx of [-0.5, 0, 0.5]) {
@@ -565,11 +804,11 @@ function initThree() {
   }
 
   truck = new THREE.Group();
-  const tb = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.6, 6.8), new THREE.MeshToonMaterial({ color: 0xef4444 }));
+  const tb = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.6, 6.8), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 }));
   tb.position.set(0, 1.3, 0); tb.castShadow = true; truck.add(tb);
-  const tc = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.4, 2.1), new THREE.MeshToonMaterial({ color: 0xdc2626 }));
+  const tc = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.4, 2.1), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.4 }));
   tc.position.set(0, 1.9, 2.3); truck.add(tc);
-  const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.14, 24), new THREE.MeshToonMaterial({ color: 0xfacc15 }));
+  const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.14, 24), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
   lp.position.set(0, 2.16, -1.2); truck.add(lp);
   lightBarRed = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.2, 0.32), new THREE.MeshBasicMaterial({ color: 0xff0000 }));
   lightBarRed.position.set(-0.5, 2.7, 2.5); truck.add(lightBarRed);
@@ -577,7 +816,7 @@ function initThree() {
   lightBarBlue.position.set(0.5, 2.7, 2.5); truck.add(lightBarBlue);
   scene.add(truck);
 
-  portablePad = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.14, 24), new THREE.MeshToonMaterial({ color: 0xfacc15 }));
+  portablePad = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.14, 24), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
   portablePad.position.set(0, 0.08, -1.2); scene.add(portablePad);
 
   buildingGroup = new THREE.Group(); scene.add(buildingGroup);
@@ -617,9 +856,11 @@ function initThree() {
   aimLine.visible = false; scene.add(aimLine);
 
   window.addEventListener('resize', () => {
-    camera.aspect = container.clientWidth / container.clientHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(container.clientWidth, container.clientHeight);
+    if (container.clientWidth > 0) {
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    }
   });
   animate();
 }
@@ -631,23 +872,23 @@ function rebuildDynamicScene() {
   const fx = SIM.standoff;
 
   if (SIM.site === 'Godown') {
-    const shed = new THREE.Mesh(new THREE.BoxGeometry(20, 12, 28), new THREE.MeshToonMaterial({ color: 0x94a3b8 }));
+    const shed = new THREE.Mesh(new THREE.BoxGeometry(20, 12, 28), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
     shed.position.set(fx + 10, 6, 0); buildingGroup.add(shed);
     const bay = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4.5, 5), fireWinMat);
     bay.position.set(fx - 0.05, 5, 0); buildingGroup.add(bay);
     fireWindowPos.set(fx - 0.1, 5, 0);
   } else if (SIM.site === 'Transformer') {
     for (const tz of [-5, 0, 5]) {
-      const tx = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.4, 2.8), tz === 0 ? fireWinMat : new THREE.MeshToonMaterial({ color: 0x475569 }));
+      const tx = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.4, 2.8), tz === 0 ? fireWinMat : new THREE.MeshStandardMaterial({ color: 0x475569 }));
       tx.position.set(fx + 2.5, 1.7, tz); buildingGroup.add(tx);
     }
     fireWindowPos.set(fx + 1.0, 3.2, 0);
   } else {
     const bh = Math.max(36, SIM.targetH + 14);
-    const bMesh = new THREE.Mesh(new THREE.BoxGeometry(14, bh, 22), new THREE.MeshToonMaterial({ color: 0xf1f5f9 }));
+    const bMesh = new THREE.Mesh(new THREE.BoxGeometry(14, bh, 22), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 }));
     bMesh.position.set(fx + 7, bh / 2, 0); buildingGroup.add(bMesh);
-    const balcMat = new THREE.MeshToonMaterial({ color: 0xe2e8f0 });
-    const glassMat = new THREE.MeshToonMaterial({ color: 0x38bdf8 });
+    const balcMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.7 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.15, metalness: 0.7 });
     for (let fy = 3.5; fy < bh - 2; fy += 3.6) {
       for (const bz of [-5.6, 5.6]) {
         const balc = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 3.6), balcMat);
@@ -666,28 +907,20 @@ function rebuildDynamicScene() {
 
   while (uav.children.length) uav.remove(uav.children[0]);
   rotors = [];
-  // Detailed carbon-fiber chassis + battery pack + landing skids + nav LEDs
   const carbonMat = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.45, roughness: 0.35 });
-  const bodyPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.40, 0.16, 16), carbonMat);
-  bodyPlate.castShadow = true; uav.add(bodyPlate);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.2, roughness: 0.3 }));
+  uav.add(new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.40, 0.16, 16), carbonMat));
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.3 }));
   cap.position.y = 0.07; uav.add(cap);
-  // Underslung Battery Pack
-  const battPack = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.22), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.5 }));
+  const battPack = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.22), new THREE.MeshStandardMaterial({ color: 0x1d4ed8 }));
   battPack.position.set(-0.08, -0.14, 0); uav.add(battPack);
-  // Landing Skids
-  const skidMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 });
+  const skidMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5 });
   for (const sz of [-0.26, 0.26]) {
     const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.72, 8), skidMat);
     skid.rotation.z = Math.PI / 2; skid.position.set(0, -0.34, sz); uav.add(skid);
-    for (const sx of [-0.18, 0.18]) {
-      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.26, 8), skidMat);
-      strut.position.set(sx, -0.21, sz); uav.add(strut);
-    }
   }
   barrelGroup = new THREE.Group(); barrelGroup.position.set(0.05, -0.10, 0);
   if (SIM.specs.hasLauncher) {
-    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.68, 14), new THREE.MeshStandardMaterial({ color: 0xea580c, metalness: 0.6, roughness: 0.25 }));
+    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.68, 14), new THREE.MeshStandardMaterial({ color: 0xea580c, metalness: 0.6 }));
     br.rotation.z = Math.PI / 2; br.position.set(0.28, 0, 0); barrelGroup.add(br);
   }
   barrelGroup.rotation.z = THREE.MathUtils.degToRad(SIM.elev);
@@ -696,53 +929,31 @@ function rebuildDynamicScene() {
   for (let i = 0; i < SIM.specs.frame.rotors; i++) {
     const a = (i / SIM.specs.frame.rotors) * Math.PI * 2;
     const arm = new THREE.Mesh(new THREE.BoxGeometry(armR, 0.045, 0.055), carbonMat);
-    arm.position.set(Math.cos(a) * armR * 0.5, 0.03, Math.sin(a) * armR * 0.5); arm.rotation.y = -a; arm.castShadow = true; uav.add(arm);
-    const motorBell = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.06, 12), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.8, roughness: 0.2 }));
-    motorBell.position.set(Math.cos(a) * armR, 0.07, Math.sin(a) * armR); uav.add(motorBell);
-    // Nav LED (green front, red rear)
-    const ledCol = Math.cos(a) >= 0 ? 0x22c55e : 0xef4444;
-    const led = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), new THREE.MeshBasicMaterial({ color: ledCol }));
+    arm.position.set(Math.cos(a) * armR * 0.5, 0.03, Math.sin(a) * armR * 0.5); arm.rotation.y = -a; uav.add(arm);
+    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.06, 12), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.8 }));
+    bell.position.set(Math.cos(a) * armR, 0.07, Math.sin(a) * armR); uav.add(bell);
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), new THREE.MeshBasicMaterial({ color: Math.cos(a) >= 0 ? 0x22c55e : 0xef4444 }));
     led.position.set(Math.cos(a) * armR, 0.02, Math.sin(a) * armR); uav.add(led);
-    const rot = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.015, 20), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.38 }));
+    const rot = new THREE.Mesh(new THREE.CylinderGeometry(SIM.specs.prop.diamM / 2, SIM.specs.prop.diamM / 2, 0.015, 20), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.36 }));
     rot.position.set(Math.cos(a) * armR, 0.11, Math.sin(a) * armR); uav.add(rot); rotors.push(rot);
   }
 }
 
 function stepPhysics6DOF(dt) {
-  const S = physState;
-  const sp = SIM.specs;
-  const baseAlt = SIM.access === 'Narrow' ? 0.25 : 2.38;
-  const g = 9.80665;
-  const m = S.mass;
-
-  // 11kV Wire Proximity & Strike Check (wires at x=5.5 +- 0.5, y=7.4)
+  const S = physState, sp = SIM.specs, baseAlt = SIM.access === 'Narrow' ? 0.25 : 2.38, g = 9.80665, m = S.mass;
   const distToWire = Math.hypot(S.pos.x - 5.5, S.pos.y - 7.4);
   const wireAlert = document.getElementById('wire-alert');
   if (!S.crashed && distToWire < 0.75) {
-    S.crashed = true;
-    S.crashReason = 'CRITICAL: 11kV WIRE STRIKE — POWER CUT & FREE FALL';
-    S.throttle = 0;
-    S.p = 4.5; S.q = -3.8;
-    S.arcTimer = 0.35; // Brief 0.35s electrical arc flash at contact point
-    arcFlash.visible = true;
-    arcFlash.position.copy(S.pos);
-    wireAlert.style.display = 'block';
-    wireAlert.textContent = '⚡ 11kV WIRE STRIKE — MOTOR CUTOUT!';
+    S.crashed = true; S.crashReason = 'CRITICAL: 11kV WIRE STRIKE — POWER CUT'; S.throttle = 0; S.p = 4.5; S.q = -3.8;
+    S.arcTimer = 0.35; arcFlash.visible = true; arcFlash.position.copy(S.pos);
+    wireAlert.style.display = 'block'; wireAlert.textContent = '⚡ 11kV WIRE STRIKE — MOTOR CUTOUT!';
   } else if (!S.crashed && distToWire < 2.4 && S.pos.y > 3.5) {
-    wireAlert.style.display = 'block';
-    wireAlert.textContent = `⚠ 11kV WIRE PROXIMITY (${distToWire.toFixed(1)} m)`;
-  } else if (!S.crashed) {
-    wireAlert.style.display = 'none';
-  }
-  if (S.arcTimer > 0) {
-    S.arcTimer = Math.max(0, S.arcTimer - dt);
-    if (S.arcTimer <= 0) arcFlash.visible = false;
-  }
+    wireAlert.style.display = 'block'; wireAlert.textContent = `⚠ 11kV WIRE PROXIMITY (${distToWire.toFixed(1)} m)`;
+  } else if (!S.crashed) { wireAlert.style.display = 'none'; }
+  if (S.arcTimer > 0) { S.arcTimer = Math.max(0, S.arcTimer - dt); if (S.arcTimer <= 0) arcFlash.visible = false; }
 
   let thrustN = 0, rollCmd = 0, pitchCmd = 0;
-
   if (!S.crashed && missionRunning) {
-    // Desired velocities or waypoints
     let vxCmd = 0, vyCmd = 0, vzCmd = 0;
     if (SIM.mode === 'Manual') {
       const spd = 7.0;
@@ -752,109 +963,65 @@ function stepPhysics6DOF(dt) {
       if (keys['KeyE'] || keys['ControlLeft']) vyCmd -= 4.5;
       if (keys['ArrowUp']) { SIM.elev = Math.min(25, SIM.elev + 18 * dt); barrelGroup.rotation.z = THREE.MathUtils.degToRad(SIM.elev); }
       if (keys['ArrowDown']) { SIM.elev = Math.max(-10, SIM.elev - 18 * dt); barrelGroup.rotation.z = THREE.MathUtils.degToRad(SIM.elev); }
-      aimLine.visible = true;
-      aimLine.geometry.setFromPoints([S.pos.clone(), fireWindowPos]);
+      aimLine.visible = true; aimLine.geometry.setFromPoints([S.pos.clone(), fireWindowPos]);
     } else {
-      // Auto-Programmed PID Waypoints
       S.phaseTimer += dt;
       let tx = 0, ty = baseAlt, tz = -1.2;
-      if (S.autoPhase === 0) {
-        // Climb vertically clear of 11kV wires (safe corridor at x=0)
-        tx = 0; ty = baseAlt + 10.5; tz = 0;
-        if (S.pos.y > baseAlt + 9.5) { S.autoPhase = 1; S.phaseTimer = 0; }
-      } else if (S.autoPhase === 1) {
-        tx = 0; ty = fireWindowPos.y; tz = 0;
-        if (Math.abs(S.pos.y - fireWindowPos.y) < 0.6 && S.phaseTimer > 1.0) { S.autoPhase = 2; S.phaseTimer = 0; }
-      } else if (S.autoPhase === 2) {
-        tx = 0; ty = fireWindowPos.y; tz = 0;
-        aimLine.visible = true;
-        aimLine.geometry.setFromPoints([S.pos.clone(), fireWindowPos]);
-        if (S.phaseTimer > 2.2) {
-          S.autoPhase = 3; S.phaseTimer = 0;
-          if (!S.shotFired && sp.hasLauncher) { fireCanister(); S.shotFired = true; }
-        }
+      if (S.autoPhase === 0) { ty = baseAlt + 10.5; tz = 0; if (S.pos.y > baseAlt + 9.5) { S.autoPhase = 1; S.phaseTimer = 0; } }
+      else if (S.autoPhase === 1) { ty = fireWindowPos.y; tz = 0; if (Math.abs(S.pos.y - fireWindowPos.y) < 0.6 && S.phaseTimer > 1.0) { S.autoPhase = 2; S.phaseTimer = 0; } }
+      else if (S.autoPhase === 2) {
+        ty = fireWindowPos.y; tz = 0; aimLine.visible = true; aimLine.geometry.setFromPoints([S.pos.clone(), fireWindowPos]);
+        if (S.phaseTimer > 2.2) { S.autoPhase = 3; S.phaseTimer = 0; if (!S.shotFired && sp.hasLauncher) { fireCanister(); S.shotFired = true; } }
       } else if (S.autoPhase === 3) {
-        tx = 0; ty = fireWindowPos.y; tz = 0;
-        aimLine.visible = S.phaseTimer < 0.3;
+        ty = fireWindowPos.y; tz = 0; aimLine.visible = S.phaseTimer < 0.3;
         if (S.phaseTimer > 3.8) { S.autoPhase = 4; S.phaseTimer = 0; aimLine.visible = false; }
       } else if (S.autoPhase === 4) {
-        tx = 0; ty = baseAlt; tz = -1.2;
-        if (S.pos.y <= baseAlt + 0.25) {
-          missionRunning = false;
-          document.getElementById('btn-play').textContent = '▶ Replay';
-        }
+        ty = baseAlt; tz = -1.2;
+        if (S.pos.y <= baseAlt + 0.25) { missionRunning = false; document.getElementById('btn-play').textContent = '▶ Replay'; }
       }
       vxCmd = THREE.MathUtils.clamp((tx - S.pos.x) * 1.1, -6, 6);
       vyCmd = THREE.MathUtils.clamp((ty - S.pos.y) * 1.2, -4, 5);
       vzCmd = THREE.MathUtils.clamp((tz - S.pos.z) * 1.1, -6, 6);
     }
 
-    // Outer-loop Velocity PID -> Attitude & Thrust Commands
     const axDes = THREE.MathUtils.clamp((vxCmd - S.vel.x) * 1.8, -6.5, 6.5);
     const azDes = THREE.MathUtils.clamp((vzCmd - S.vel.z) * 1.8, -6.5, 6.5);
     const ayDes = THREE.MathUtils.clamp((vyCmd - S.vel.y) * 2.6 + g, 0.2 * g, 2.2 * g);
-
-    // Note: in Three.js, +Z rotation = nose up (thrust pushes -X), +X rotation = right wing down (thrust pushes +Z)
     pitchCmd = THREE.MathUtils.clamp(-Math.atan2(axDes, g), -0.45, 0.45);
     rollCmd = THREE.MathUtils.clamp(Math.atan2(azDes, g), -0.45, 0.45);
 
     const maxT = sp.availThrust * (S.vLoad / sp.batt.vNom);
-    const reqT = m * ayDes / Math.max(0.4, Math.cos(S.pitch) * Math.cos(S.roll));
-    thrustN = THREE.MathUtils.clamp(reqT, 0, maxT);
+    thrustN = THREE.MathUtils.clamp(m * ayDes / Math.max(0.4, Math.cos(S.pitch) * Math.cos(S.roll)), 0, maxT);
     S.throttle = thrustN / Math.max(1, maxT);
 
-    // Dynamic Battery SoC & Sag
     const hoverPower = (thrustN / g * 1000) / sp.motor.eff + 55;
     S.soc = Math.max(0.05, S.soc - (hoverPower * dt / 3600) / sp.batt.wh);
     const vOpen = sp.batt.vNom * (0.85 + 0.15 * S.soc);
-    const curr = hoverPower / Math.max(32, vOpen);
-    S.vLoad = Math.max(34, vOpen - curr * sp.batt.rInt);
-  } else if (S.crashed) {
-    thrustN = 0; S.throttle = 0;
-  }
+    S.vLoad = Math.max(34, vOpen - (hoverPower / Math.max(32, vOpen)) * sp.batt.rInt);
+  } else if (S.crashed) { thrustN = 0; S.throttle = 0; }
 
-  // Inner-loop Attitude PID + Inertia
-  const Ixx = Math.max(0.35, 0.25 * m * Math.pow(sp.frame.wb / 2, 2));
-  const Iyy = Ixx;
+  const Ixx = sp.Ixx, Iyy = sp.Iyy;
   const maxCtrl = S.crashed ? 0 : 0.35 * Math.max(10, sp.availThrust - m * g) * (sp.frame.wb / 2);
   const tauRoll = S.crashed ? 0 : THREE.MathUtils.clamp(24 * Ixx * (rollCmd - S.roll) - 8 * Ixx * S.p, -maxCtrl, maxCtrl);
   const tauPitch = S.crashed ? 0 : THREE.MathUtils.clamp(24 * Iyy * (pitchCmd - S.pitch) - 8 * Iyy * S.q, -maxCtrl, maxCtrl);
 
   let extFx = 0, extMy = 0;
-  if (S.recoilTimer > 0) {
-    extFx = S.recoilFx; extMy = S.recoilMy;
-    S.recoilTimer = Math.max(0, S.recoilTimer - dt);
-  }
+  if (S.recoilTimer > 0) { extFx = S.recoilFx; extMy = S.recoilMy; S.recoilTimer = Math.max(0, S.recoilTimer - dt); }
 
-  // Aerodynamic Wind + Gust + Buoyant Fire Plume Updraft
   const gustZ = SIM.wind * 0.18 * Math.sin(simClock * 2.9);
-  const vRelX = S.vel.x - 0; // headwind=0 in simplified 6DOF
+  const fDragX = -0.5 * sp.rho * 1.1 * sp.frame.dragA * Math.abs(S.vel.x) * S.vel.x - 0.18 * m * S.vel.x;
   const vRelZ = S.vel.z - (SIM.wind + gustZ);
-  const fDragX = -0.5 * sp.rho * 1.1 * sp.frame.dragA * Math.abs(vRelX) * vRelX - 0.18 * m * vRelX;
   const fDragZ = -0.5 * sp.rho * 1.1 * sp.frame.dragA * Math.abs(vRelZ) * vRelZ - 0.18 * m * vRelZ;
-
-  // Buoyant fire plume updraft near the fire window
   const dFire = S.pos.distanceTo(fireWindowPos);
   const plumeUpdraft = (dFire < 4.5 && fireIntensity > 0.2) ? (6.5 * fireIntensity * (1 - dFire / 4.5)) : 0;
-
-  // In-Ground-Effect (IGE) thrust cushion near ground / launch pad
   const agl = Math.max(0.15, S.pos.y - baseAlt);
-  const rotorRadius = 0.36;
-  const igeFactor = agl < 1.8 ? Math.min(1.22, 1.0 / (1.0 - Math.pow(rotorRadius / (4.0 * Math.max(0.25, agl)), 2))) : 1.0;
+  const igeFactor = agl < 1.8 ? Math.min(1.22, 1.0 / (1.0 - Math.pow(0.36 / (4.0 * Math.max(0.25, agl)), 2))) : 1.0;
+  const etlFactor = 1.0 + 0.08 * Math.min(1.0, Math.hypot(S.vel.x, vRelZ) / 10.0);
+  const effThrust = thrustN * igeFactor * etlFactor;
 
-  // Effective Translational Lift (ETL) boost with horizontal airspeed
-  const horizSpd = Math.hypot(S.vel.x, S.vel.z - SIM.wind);
-  const etlFactor = 1.0 + 0.08 * Math.min(1.0, horizSpd / 10.0);
-  const effectiveThrust = thrustN * igeFactor * etlFactor;
-
-  // Thrust vector in world frame
-  const fThrustX = -effectiveThrust * Math.sin(S.pitch);
-  const fThrustZ = effectiveThrust * Math.sin(S.roll);
-  const fThrustY = effectiveThrust * Math.cos(S.pitch) * Math.cos(S.roll);
-
-  const ax = (fThrustX + fDragX + extFx) / m;
-  const az = (fThrustZ + fDragZ) / m;
-  const ay = (fThrustY - m * g + plumeUpdraft * m * 0.5) / m;
+  const ax = (-effThrust * Math.sin(S.pitch) + fDragX + extFx) / m;
+  const az = (effThrust * Math.sin(S.roll) + fDragZ) / m;
+  const ay = (effThrust * Math.cos(S.pitch) * Math.cos(S.roll) - m * g + plumeUpdraft * m * 0.5) / m;
 
   if (missionRunning || S.crashed) {
     S.vel.x += ax * dt; S.vel.y += ay * dt; S.vel.z += az * dt;
@@ -862,61 +1029,34 @@ function stepPhysics6DOF(dt) {
     S.p += (tauRoll / Ixx) * dt; S.q += ((tauPitch + extMy) / Iyy) * dt;
     S.roll += S.p * dt; S.pitch += S.q * dt;
 
-    // Ground & Hard-Landing Impact Physics
     const floorY = S.crashed ? 0.2 : baseAlt;
     if (S.pos.y <= floorY) {
-      if (!S.crashed && S.vel.y < -4.8) {
-        S.crashed = true;
-        S.crashReason = `HARD LANDING IMPACT (${Math.abs(S.vel.y).toFixed(1)} m/s)`;
-        S.throttle = 0;
-      }
-      S.pos.y = floorY;
-      S.vel.set(0, 0, 0); S.p = 0; S.q = 0;
-      if (S.crashed) {
-        S.roll = THREE.MathUtils.clamp(S.roll, -0.35, 0.35);
-        S.pitch = THREE.MathUtils.clamp(S.pitch, -0.35, 0.35);
-        wireAlert.style.display = 'none';
-      } else if (SIM.mode === 'Auto' && S.autoPhase === 4) {
-        S.roll = 0; S.pitch = 0;
-      }
+      if (!S.crashed && S.vel.y < -4.8) { S.crashed = true; S.crashReason = `HARD LANDING (${Math.abs(S.vel.y).toFixed(1)} m/s)`; S.throttle = 0; }
+      S.pos.y = floorY; S.vel.set(0, 0, 0); S.p = 0; S.q = 0;
+      if (S.crashed) { S.roll = THREE.MathUtils.clamp(S.roll, -0.35, 0.35); S.pitch = THREE.MathUtils.clamp(S.pitch, -0.35, 0.35); wireAlert.style.display = 'none'; }
+      else if (SIM.mode === 'Auto' && S.autoPhase === 4) { S.roll = 0; S.pitch = 0; }
     }
-    // Building Facade Collision Check
     if (S.pos.x > SIM.standoff - 0.8) {
-      if (!S.crashed && S.vel.x > 4.0) {
-        S.crashed = true;
-        S.crashReason = `BUILDING FACADE IMPACT (${S.vel.x.toFixed(1)} m/s)`;
-        S.throttle = 0;
-      }
+      if (!S.crashed && S.vel.x > 4.0) { S.crashed = true; S.crashReason = `FACADE IMPACT (${S.vel.x.toFixed(1)} m/s)`; S.throttle = 0; }
       S.pos.x = SIM.standoff - 0.8; S.vel.x = Math.min(0, S.vel.x);
     }
   }
 
-  // Update Fired Projectiles (3-DOF Cylindrical Crossflow)
   for (const sh of activeShots) {
     sh.age += dt;
     const vRelS = sh.vel.z - SIM.wind;
-    const azDrag = -(0.5 * sp.rho * 1.15 * 0.0286 * Math.abs(vRelS) * vRelS) / sp.canisterMass;
-    sh.vel.y -= g * dt; sh.vel.z += azDrag * dt;
-    sh.pos.addScaledVector(sh.vel, dt);
-    sh.mesh.position.copy(sh.pos);
-    trajPoints.push(sh.pos.clone());
-    trajLine.visible = true;
-    trajLine.geometry.dispose();
-    trajLine.geometry = new THREE.BufferGeometry().setFromPoints(trajPoints);
+    sh.vel.y -= g * dt; sh.vel.z += (-(0.5 * sp.rho * 1.15 * 0.0286 * Math.abs(vRelS) * vRelS) / sp.canisterMass) * dt;
+    sh.pos.addScaledVector(sh.vel, dt); sh.mesh.position.copy(sh.pos);
+    trajPoints.push(sh.pos.clone()); trajLine.visible = true;
+    trajLine.geometry.dispose(); trajLine.geometry = new THREE.BufferGeometry().setFromPoints(trajPoints);
 
     if (sh.pos.distanceTo(fireWindowPos) < 1.8) {
-      fireIntensity = Math.max(0.08, fireIntensity - 0.55);
-      aerosolCloud.material.opacity = 0.75;
-      if (SIM.mode === 'Manual') {
-        gameScore += 100;
-        document.getElementById('k-score').textContent = `${gameScore} pts`;
-      }
+      fireIntensity = Math.max(0.08, fireIntensity - 0.55); aerosolCloud.material.opacity = 0.75;
+      if (SIM.mode === 'Manual') { gameScore += 100; document.getElementById('k-score').textContent = `${gameScore} pts`; }
       document.getElementById('m-fire').textContent = fireIntensity < 0.25 ? 'SUPPRESSED' : 'SUPPRESSING';
       document.getElementById('m-fire').className = 'metric-val ok';
       scene.remove(sh.mesh); sh.age = 99;
-    } else if (sh.pos.x >= SIM.standoff || sh.pos.y <= 0) {
-      scene.remove(sh.mesh); sh.age = 99;
-    }
+    } else if (sh.pos.x >= SIM.standoff || sh.pos.y <= 0) { scene.remove(sh.mesh); sh.age = 99; }
   }
   activeShots = activeShots.filter(s => s.age < 10);
 }
@@ -930,9 +1070,7 @@ function animate() {
   const elapsed = clock.elapsedTime;
   if (missionRunning || physState.crashed) simClock += dt;
 
-  // Sub-step physics at 120 Hz for rock-solid PID stability
-  const subSteps = 3;
-  for (let i = 0; i < subSteps; i++) stepPhysics6DOF(dt / subSteps);
+  for (let i = 0; i < 3; i++) stepPhysics6DOF(dt / 3);
 
   lightBarRed.material.color.setHex(Math.sin(elapsed * 12) > 0 ? 0xff0000 : 0x7f1d1d);
   lightBarBlue.material.color.setHex(Math.sin(elapsed * 12) < 0 ? 0x2563eb : 0x1e3a8a);
@@ -942,56 +1080,46 @@ function animate() {
   fireParticles.forEach(p => {
     const cyc = ((elapsed * p.userData.speed + p.userData.offset) % 1.0);
     p.position.set(fireWindowPos.x - 0.25, fireWindowPos.y - 0.4 + cyc * 2.4 * fireIntensity, fireWindowPos.z + cyc * SIM.wind * 0.22);
-    p.scale.setScalar(Math.max(0.01, (1 - cyc) * fireIntensity));
-    p.visible = fireIntensity > 0.05;
+    p.scale.setScalar(Math.max(0.01, (1 - cyc) * fireIntensity)); p.visible = fireIntensity > 0.05;
   });
   smokeParticles.forEach(s => {
     const cyc = ((elapsed * s.userData.speed * 0.55 + s.userData.offset) % 1.0);
     s.position.set(fireWindowPos.x - 0.4, fireWindowPos.y + 0.6 + cyc * 9.5, fireWindowPos.z + cyc * 2.2 * SIM.wind * 1.05);
-    s.scale.setScalar((0.55 + cyc * 2.3) * (0.35 + 0.65 * fireIntensity));
-    s.material.opacity = 0.58 * (1 - cyc) * (0.3 + 0.7 * fireIntensity);
+    s.scale.setScalar((0.55 + cyc * 2.3) * (0.35 + 0.65 * fireIntensity)); s.material.opacity = 0.58 * (1 - cyc) * (0.3 + 0.7 * fireIntensity);
   });
   windStreaks.forEach(ws => {
     ws.visible = Math.abs(SIM.wind) > 0.4;
-    ws.userData.z += SIM.wind * rawDt * 1.4;
-    if (ws.userData.z > 16) ws.userData.z = -16;
+    ws.userData.z += SIM.wind * rawDt * 1.4; if (ws.userData.z > 16) ws.userData.z = -16;
     ws.position.set(ws.userData.x, ws.userData.y, ws.userData.z);
   });
 
-  uav.position.copy(physState.pos);
-  uav.rotation.x = physState.roll;
-  uav.rotation.z = physState.pitch;
-
+  uav.position.copy(physState.pos); uav.rotation.x = physState.roll; uav.rotation.z = physState.pitch;
   const dux = physState.pos.x - prevUx, duy = physState.pos.y - prevUy, duz = physState.pos.z - prevUz;
   prevUx = physState.pos.x; prevUy = physState.pos.y; prevUz = physState.pos.z;
   rotors.forEach(r => r.rotation.y += physState.crashed ? 0 : (missionRunning ? 0.6 : 0.04));
 
-  // Update HUD
-  const phaseNames = ['1/5: VERTICAL CLIMB (WIRE CLEAR)', '2/5: ASCENDING TO FIRE FLOOR', '3/5: THERMAL LOCK & WIND HOLD', '4/5: FIRING & 6-DOF RECOIL', '5/5: AUTO-RTL TO PAD'];
+  const phaseNames = ['1/5: CLIMB (WIRE CLEAR)', '2/5: ASCEND TO FIRE', '3/5: THERMAL LOCK', '4/5: LAUNCH & RECOIL', '5/5: AUTO-RTL'];
   const phEl = document.getElementById('hud-phase');
   if (physState.crashed) { phEl.textContent = physState.crashReason; phEl.className = 'phase-title alert'; }
-  else if (SIM.mode === 'Manual') { phEl.textContent = missionRunning ? 'MANUAL 6-DOF FLIGHT ACTIVE' : 'READY (MANUAL PILOT)'; }
+  else if (SIM.mode === 'Manual') { phEl.textContent = missionRunning ? 'GAME / MANUAL 6-DOF FLIGHT' : 'READY (GAME MODE)'; }
   else { phEl.textContent = missionRunning ? phaseNames[physState.autoPhase] : 'READY FOR LAUNCH'; }
 
   document.getElementById('sim-clock').textContent = `${simClock.toFixed(1)}s`;
   document.getElementById('m-alt').textContent = `${physState.pos.y.toFixed(1)} m`;
-  const gSpd = Math.hypot(physState.vel.x, physState.vel.z);
-  document.getElementById('m-vsi').textContent = `${physState.vel.y >= 0 ? '+' : ''}${physState.vel.y.toFixed(1)} / ${gSpd.toFixed(1)}`;
+  document.getElementById('m-vsi').textContent = `${physState.vel.y >= 0 ? '+' : ''}${physState.vel.y.toFixed(1)} / ${Math.hypot(physState.vel.x, physState.vel.z).toFixed(1)}`;
   document.getElementById('m-pitch').textContent = `${THREE.MathUtils.radToDeg(physState.pitch).toFixed(1)}° / ${THREE.MathUtils.radToDeg(physState.roll).toFixed(1)}°`;
   document.getElementById('m-throttle').textContent = `${Math.round(physState.throttle * 100)}%`;
   document.getElementById('m-rounds').textContent = `${SIM.specs.hasLauncher ? physState.roundsLeft : 'RECON'} / ${SIM.elev.toFixed(0)}°`;
   document.getElementById('m-volt').textContent = `${physState.vLoad.toFixed(1)} V (${Math.round(physState.soc * 100)}%)`;
 
   if (camMode === 'third') {
-    const targetCam = new THREE.Vector3(physState.pos.x - 4.4, physState.pos.y + 1.5, physState.pos.z);
-    camera.position.lerp(targetCam, 0.14);
+    camera.position.lerp(new THREE.Vector3(physState.pos.x - 4.4, physState.pos.y + 1.5, physState.pos.z), 0.14);
     controls.target.lerp(new THREE.Vector3(physState.pos.x + 6.5, physState.pos.y - 0.2, physState.pos.z), 0.16);
   } else if (camMode === 'chase') {
     camera.position.x += dux; camera.position.y += duy; camera.position.z += duz;
     controls.target.x += dux; controls.target.y += duy; controls.target.z += duz;
   } else if (camMode === 'fpv' || camMode === 'thermal') {
-    camera.position.set(physState.pos.x + 0.4, physState.pos.y - 0.15, physState.pos.z);
-    controls.target.copy(fireWindowPos);
+    camera.position.set(physState.pos.x + 0.4, physState.pos.y - 0.15, physState.pos.z); controls.target.copy(fireWindowPos);
   }
   controls.update();
   renderer.render(scene, camera);
@@ -1002,10 +1130,25 @@ function snapCam(mode) {
   if (mode === 'third') { camera.position.set(ux - 4.4, uy + 1.5, uz); controls.target.set(ux + 6.5, uy - 0.2, uz); }
   else if (mode === 'chase') { camera.position.set(ux - 9.5, uy + 3.8, uz + 8.5); controls.target.set((ux + fx) * 0.45, uy, 0); }
   else if (mode === 'side') { camera.position.set(fx * 0.45, Math.max(12, uy * 0.65), 32); controls.target.set(fx * 0.5, uy * 0.6, 0); }
-  else if (mode === 'truck') { camera.position.set(-6.5, 3.6, 7.5); controls.target.set(ux + 5, uy * 0.7, 0); }
   else if (mode === 'top') { camera.position.set(fx * 0.45, 58, 0.1); controls.target.set(fx * 0.45, 0, 0); }
   else if (mode === 'fpv' || mode === 'thermal') { camera.position.set(ux + 0.4, uy - 0.15, uz); controls.target.copy(fireWindowPos); }
   controls.update();
+}
+
+function showTab(tab) {
+  const is3d = tab === '3d';
+  document.getElementById('tab-specs').classList.toggle('active', !is3d);
+  document.getElementById('tab-3d').classList.toggle('active', is3d);
+  document.getElementById('dev-console').style.display = is3d ? 'none' : 'block';
+  document.getElementById('sim-container').style.display = is3d ? 'block' : 'none';
+  if (is3d) {
+    initThree(); rebuildDynamicScene();
+    const cont = document.getElementById('sim-container');
+    camera.aspect = Math.max(1, cont.clientWidth) / Math.max(1, cont.clientHeight);
+    camera.updateProjectionMatrix();
+    renderer.setSize(cont.clientWidth, cont.clientHeight);
+    snapCam(camMode);
+  }
 }
 
 function syncFromUI(source) {
@@ -1014,35 +1157,20 @@ function syncFromUI(source) {
     droneType: get('s-drone-type'), mode: get('s-mode'), site: get('s-site'), access: get('s-access'),
     scenario: document.getElementById('s-scenario').selectedOptions[0].text,
     temp: +get('s-temp'), alt: +get('s-alt'), wind: +get('s-wind'), elev: +get('s-elev'), standoff: 18.0,
-    frameId: get('s-frame'), motorId: get('s-motor'), battId: get('s-batt'), launcherId: get('s-launcher'),
+    frameId: get('s-frame'), motorId: get('s-motor'), propId: get('s-prop'), escId: get('s-esc'), battId: get('s-batt'), launcherId: get('s-launcher'),
     mv: CATALOG.launchers.find(l => l.id === get('s-launcher')).mv,
     cgZ: CATALOG.launchers.find(l => l.id === get('s-launcher')).cgZ * 100,
     targetH: CATALOG.presets[get('s-scenario')].targetH,
   } : {
     droneType: SIM.droneType, mode: SIM.mode, site: SIM.site, access: SIM.access, scenario: SIM.scenario,
     temp: +get('live-temp'), alt: SIM.alt, wind: +get('live-wind'), elev: +get('live-elev'), standoff: +get('live-standoff'),
-    frameId: get('live-frame'), motorId: get('live-motor'), battId: get('live-batt'), launcherId: get('live-launcher'),
+    frameId: get('live-frame'), motorId: get('live-motor'), propId: get('live-prop'), escId: get('live-esc'), battId: get('live-batt'), launcherId: get('live-launcher'),
     mv: +get('live-mv'), cgZ: +get('live-cgz'), targetH: SIM.targetH,
   };
-  cfg.specs = computeStaticSpecs(cfg);
+  cfg.specs = computeEngineeringSpecs(cfg);
   SIM = cfg;
-
-  document.getElementById('k-mtow').textContent = `${cfg.specs.mtow.toFixed(2)} kg`;
-  document.getElementById('k-dgca').textContent = cfg.specs.mtow <= 25 ? 'Small <=25kg' : 'Medium >25kg';
-  document.getElementById('k-dgca').className = `k-val ${cfg.specs.mtow <= 25 ? 'ok' : 'warn'}`;
-  document.getElementById('k-twr').textContent = `${cfg.specs.twr.toFixed(2)} : 1`;
-  document.getElementById('k-twr').className = `k-val ${cfg.specs.twr >= 2.2 ? 'ok' : 'warn'}`;
-  document.getElementById('k-end').textContent = `${cfg.specs.endurance.toFixed(1)} min`;
-  document.getElementById('k-mfail').textContent = cfg.specs.mOutSafe ? `SAFE (${cfg.specs.mOutTwr.toFixed(2)})` : 'FAIL';
-  document.getElementById('k-mfail').className = `k-val ${cfg.specs.mOutSafe ? 'ok' : 'bad'}`;
-  document.getElementById('hud-scenario').textContent = `${cfg.droneType} | ${cfg.site} | ${cfg.scenario}`;
-  document.getElementById('m-wind').textContent = `${cfg.wind.toFixed(1)} m/s`;
-  document.getElementById('active-parts-banner').innerHTML =
-    `<span><b>Frame:</b> ${cfg.specs.frame.name}</span>` +
-    `<span><b>Motors:</b> ${cfg.specs.motor.name}</span>` +
-    `<span><b>Battery:</b> ${cfg.specs.batt.name}</span>` +
-    `<span><b>Launcher:</b> ${cfg.specs.hasLauncher ? `${cfg.specs.launcher.name} (${cfg.mv} m/s, CG ${cfg.cgZ}cm)` : 'None (Recon)'}</span>`;
-
+  renderDevConsole(cfg);
+  document.getElementById('hud-scenario').textContent = `${cfg.droneType} | ${cfg.site}`;
   if (threeInit) rebuildDynamicScene();
 }
 
@@ -1050,38 +1178,40 @@ document.getElementById('btn-enter-sim').addEventListener('click', () => {
   document.getElementById('setup-screen').style.display = 'none';
   document.getElementById('sim-screen').style.display = 'grid';
   syncFromUI('setup');
-  document.getElementById('live-wind').value = SIM.wind; document.getElementById('l-wind').textContent = SIM.wind;
-  document.getElementById('live-temp').value = SIM.temp; document.getElementById('l-temp').textContent = SIM.temp;
-  document.getElementById('live-elev').value = SIM.elev; document.getElementById('l-elev').textContent = SIM.elev;
-  document.getElementById('live-frame').value = SIM.frameId; document.getElementById('live-motor').value = SIM.motorId;
-  document.getElementById('live-batt').value = SIM.battId; document.getElementById('live-launcher').value = SIM.launcherId;
-  document.getElementById('live-mv').value = SIM.mv; document.getElementById('l-mv').textContent = SIM.mv;
-  document.getElementById('live-cgz').value = SIM.cgZ; document.getElementById('l-cgz').textContent = SIM.cgZ;
-  initThree(); rebuildDynamicScene(); resetSimState(); snapCam('chase');
+  for (const [lid, val] of [
+    ['live-wind', SIM.wind], ['live-temp', SIM.temp], ['live-elev', SIM.elev], ['live-frame', SIM.frameId],
+    ['live-motor', SIM.motorId], ['live-prop', SIM.propId], ['live-esc', SIM.escId], ['live-batt', SIM.battId],
+    ['live-launcher', SIM.launcherId], ['live-mv', SIM.mv], ['live-cgz', SIM.cgZ]
+  ]) document.getElementById(lid).value = val;
+  document.getElementById('l-wind').textContent = SIM.wind; document.getElementById('l-temp').textContent = SIM.temp;
+  document.getElementById('l-elev').textContent = SIM.elev; document.getElementById('l-mv').textContent = SIM.mv;
+  document.getElementById('l-cgz').textContent = SIM.cgZ;
+  resetSimState();
+  showTab('specs'); // Open Drone Developer Engineering Console first!
 });
 
+document.getElementById('tab-specs').addEventListener('click', () => showTab('specs'));
+document.getElementById('tab-3d').addEventListener('click', () => showTab('3d'));
+document.getElementById('btn-go-3d').addEventListener('click', () => showTab('3d'));
 document.getElementById('btn-back').addEventListener('click', () => {
-  missionRunning = false;
-  document.getElementById('sim-screen').style.display = 'none';
+  missionRunning = false; document.getElementById('sim-screen').style.display = 'none';
   document.getElementById('setup-screen').style.display = 'block';
 });
 
 document.getElementById('btn-toggle-mode').addEventListener('click', () => {
   SIM.mode = SIM.mode === 'Manual' ? 'Auto' : 'Manual';
   updateModeUI();
+  showTab('3d');
   if (SIM.mode === 'Manual') {
     camMode = 'third';
     document.querySelectorAll('.cam-btn').forEach(x => x.classList.toggle('active', x.dataset.cam === 'third'));
     snapCam('third');
-    if (!missionRunning) {
-      missionRunning = true;
-      document.getElementById('btn-play').textContent = '⏸ Pause';
-    }
+    if (!missionRunning) { missionRunning = true; document.getElementById('btn-play').textContent = '⏸ Pause'; }
   }
   document.getElementById('sim-container').focus();
 });
 
-for (const id of ['live-wind', 'live-temp', 'live-standoff', 'live-elev', 'live-frame', 'live-motor', 'live-batt', 'live-launcher', 'live-mv', 'live-cgz']) {
+for (const id of ['live-wind', 'live-temp', 'live-standoff', 'live-elev', 'live-frame', 'live-motor', 'live-prop', 'live-esc', 'live-batt', 'live-launcher', 'live-mv', 'live-cgz']) {
   document.getElementById(id).addEventListener('input', () => {
     document.getElementById('l-wind').textContent = document.getElementById('live-wind').value;
     document.getElementById('l-temp').textContent = document.getElementById('live-temp').value;
@@ -1102,10 +1232,8 @@ document.querySelectorAll('.cam-btn').forEach(b => b.addEventListener('click', (
   if (camMode !== 'free') snapCam(camMode);
 }));
 document.querySelectorAll('.spd-btn').forEach(b => b.addEventListener('click', () => {
-  simSpeed = +b.dataset.spd;
-  document.querySelectorAll('.spd-btn').forEach(x => x.classList.toggle('active', x === b));
+  simSpeed = +b.dataset.spd; document.querySelectorAll('.spd-btn').forEach(x => x.classList.toggle('active', x === b));
 }));
-
 document.getElementById('btn-play').addEventListener('click', () => {
   document.getElementById('sim-container').focus();
   if (physState.crashed || (SIM.mode === 'Auto' && physState.autoPhase === 4 && !missionRunning)) resetSimState();
@@ -1114,20 +1242,15 @@ document.getElementById('btn-play').addEventListener('click', () => {
 });
 document.getElementById('btn-reset').addEventListener('click', resetSimState);
 document.getElementById('btn-fire').addEventListener('click', fireCanister);
-
-// On-screen D-Pad support (hold mouse/touch)
 document.querySelectorAll('.pad-btn').forEach(b => {
   const k = b.dataset.key;
   b.addEventListener('pointerdown', () => { keys[k] = true; if (!missionRunning) { missionRunning = true; document.getElementById('btn-play').textContent = '⏸ Pause'; } });
   b.addEventListener('pointerup', () => { keys[k] = false; });
   b.addEventListener('pointerleave', () => { keys[k] = false; });
 });
-
 window.addEventListener('keydown', e => {
   keys[e.code] = true;
-  if (SIM && SIM.mode === 'Manual' && e.code === 'Space' && missionRunning) {
-    e.preventDefault(); fireCanister();
-  }
+  if (SIM && SIM.mode === 'Manual' && e.code === 'Space' && missionRunning) { e.preventDefault(); fireCanister(); }
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 </script>
