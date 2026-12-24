@@ -269,7 +269,7 @@
       <div class="hud-panel">
         <div class="hud-grid">
           <div><div class="metric-label">Altitude</div><div class="metric-val" id="m-alt">2.4 m</div></div>
-          <div><div class="metric-label">Standoff</div><div class="metric-val" id="m-standoff">18.0 m</div></div>
+          <div><div class="metric-label">VSI / Spd</div><div class="metric-val" id="m-vsi">0.0 / 0.0</div></div>
           <div><div class="metric-label">Pitch / Roll</div><div class="metric-val" id="m-pitch">0.0° / 0.0°</div></div>
           <div><div class="metric-label">Motor Load</div><div class="metric-val" id="m-throttle">0%</div></div>
           <div><div class="metric-label">Crosswind</div><div class="metric-val warn" id="m-wind">8.0 m/s</div></div>
@@ -408,7 +408,7 @@ let physState = {
   roll: 0, pitch: 0, yaw: 0, // radians
   p: 0, q: 0, r: 0, // angular rates rad/s
   soc: 1.0, vLoad: 44.4, throttle: 0.0,
-  crashed: false, crashReason: '',
+  crashed: false, crashReason: '', arcTimer: 0,
   roundsLeft: 4, mass: 20.0,
   autoPhase: 0, phaseTimer: 0, shotFired: false,
   recoilTimer: 99, recoilFx: 0, recoilMy: 0
@@ -429,7 +429,7 @@ function resetSimState() {
     vel: new THREE.Vector3(),
     roll: 0, pitch: 0, yaw: 0, p: 0, q: 0, r: 0,
     soc: 1.0, vLoad: SIM.specs.batt.vNom, throttle: 0,
-    crashed: false, crashReason: '',
+    crashed: false, crashReason: '', arcTimer: 0,
     roundsLeft: SIM.specs.rounds, mass: SIM.specs.mtow,
     autoPhase: 0, phaseTimer: 0, shotFired: false,
     recoilTimer: 99, recoilFx: 0, recoilMy: 0
@@ -685,15 +685,20 @@ function stepPhysics6DOF(dt) {
     S.crashReason = 'CRITICAL: 11kV WIRE STRIKE — POWER CUT & FREE FALL';
     S.throttle = 0;
     S.p = 4.5; S.q = -3.8;
+    S.arcTimer = 0.35; // Brief 0.35s electrical arc flash at contact point
     arcFlash.visible = true;
     arcFlash.position.copy(S.pos);
     wireAlert.style.display = 'block';
-    wireAlert.textContent = '⚡ 11kV ELECTROCUTION / ARC FAULT — MOTOR CUTOUT!';
+    wireAlert.textContent = '⚡ 11kV WIRE STRIKE — MOTOR CUTOUT!';
   } else if (!S.crashed && distToWire < 2.4 && S.pos.y > 3.5) {
     wireAlert.style.display = 'block';
     wireAlert.textContent = `⚠ 11kV WIRE PROXIMITY (${distToWire.toFixed(1)} m)`;
   } else if (!S.crashed) {
     wireAlert.style.display = 'none';
+  }
+  if (S.arcTimer > 0) {
+    S.arcTimer = Math.max(0, S.arcTimer - dt);
+    if (S.arcTimer <= 0) arcFlash.visible = false;
   }
 
   let thrustN = 0, rollCmd = 0, pitchCmd = 0;
@@ -794,10 +799,20 @@ function stepPhysics6DOF(dt) {
   const dFire = S.pos.distanceTo(fireWindowPos);
   const plumeUpdraft = (dFire < 4.5 && fireIntensity > 0.2) ? (6.5 * fireIntensity * (1 - dFire / 4.5)) : 0;
 
+  // In-Ground-Effect (IGE) thrust cushion near ground / launch pad
+  const agl = Math.max(0.15, S.pos.y - baseAlt);
+  const rotorRadius = 0.36;
+  const igeFactor = agl < 1.8 ? Math.min(1.22, 1.0 / (1.0 - Math.pow(rotorRadius / (4.0 * Math.max(0.25, agl)), 2))) : 1.0;
+
+  // Effective Translational Lift (ETL) boost with horizontal airspeed
+  const horizSpd = Math.hypot(S.vel.x, S.vel.z - SIM.wind);
+  const etlFactor = 1.0 + 0.08 * Math.min(1.0, horizSpd / 10.0);
+  const effectiveThrust = thrustN * igeFactor * etlFactor;
+
   // Thrust vector in world frame
-  const fThrustX = -thrustN * Math.sin(S.pitch);
-  const fThrustZ = thrustN * Math.sin(S.roll);
-  const fThrustY = thrustN * Math.cos(S.pitch) * Math.cos(S.roll);
+  const fThrustX = -effectiveThrust * Math.sin(S.pitch);
+  const fThrustZ = effectiveThrust * Math.sin(S.roll);
+  const fThrustY = effectiveThrust * Math.cos(S.pitch) * Math.cos(S.roll);
 
   const ax = (fThrustX + fDragX + extFx) / m;
   const az = (fThrustZ + fDragZ) / m;
@@ -809,13 +824,33 @@ function stepPhysics6DOF(dt) {
     S.p += (tauRoll / Ixx) * dt; S.q += ((tauPitch + extMy) / Iyy) * dt;
     S.roll += S.p * dt; S.pitch += S.q * dt;
 
-    // Ground & Building Collision Clamp
-    if (S.pos.y <= (S.crashed ? 0.2 : baseAlt)) {
-      S.pos.y = S.crashed ? 0.2 : baseAlt;
+    // Ground & Hard-Landing Impact Physics
+    const floorY = S.crashed ? 0.2 : baseAlt;
+    if (S.pos.y <= floorY) {
+      if (!S.crashed && S.vel.y < -4.8) {
+        S.crashed = true;
+        S.crashReason = `HARD LANDING IMPACT (${Math.abs(S.vel.y).toFixed(1)} m/s)`;
+        S.throttle = 0;
+      }
+      S.pos.y = floorY;
       S.vel.set(0, 0, 0); S.p = 0; S.q = 0;
-      if (!S.crashed && SIM.mode === 'Auto' && S.autoPhase === 4) { S.roll = 0; S.pitch = 0; }
+      if (S.crashed) {
+        S.roll = THREE.MathUtils.clamp(S.roll, -0.35, 0.35);
+        S.pitch = THREE.MathUtils.clamp(S.pitch, -0.35, 0.35);
+        wireAlert.style.display = 'none';
+      } else if (SIM.mode === 'Auto' && S.autoPhase === 4) {
+        S.roll = 0; S.pitch = 0;
+      }
     }
-    if (S.pos.x > SIM.standoff - 0.8) { S.pos.x = SIM.standoff - 0.8; S.vel.x = Math.min(0, S.vel.x); }
+    // Building Facade Collision Check
+    if (S.pos.x > SIM.standoff - 0.8) {
+      if (!S.crashed && S.vel.x > 4.0) {
+        S.crashed = true;
+        S.crashReason = `BUILDING FACADE IMPACT (${S.vel.x.toFixed(1)} m/s)`;
+        S.throttle = 0;
+      }
+      S.pos.x = SIM.standoff - 0.8; S.vel.x = Math.min(0, S.vel.x);
+    }
   }
 
   // Update Fired Projectiles (3-DOF Cylindrical Crossflow)
@@ -898,7 +933,8 @@ function animate() {
 
   document.getElementById('sim-clock').textContent = `${simClock.toFixed(1)}s`;
   document.getElementById('m-alt').textContent = `${physState.pos.y.toFixed(1)} m`;
-  document.getElementById('m-standoff').textContent = `${(SIM.standoff - physState.pos.x).toFixed(1)} m`;
+  const gSpd = Math.hypot(physState.vel.x, physState.vel.z);
+  document.getElementById('m-vsi').textContent = `${physState.vel.y >= 0 ? '+' : ''}${physState.vel.y.toFixed(1)} / ${gSpd.toFixed(1)}`;
   document.getElementById('m-pitch').textContent = `${THREE.MathUtils.radToDeg(physState.pitch).toFixed(1)}° / ${THREE.MathUtils.radToDeg(physState.roll).toFixed(1)}°`;
   document.getElementById('m-throttle').textContent = `${Math.round(physState.throttle * 100)}%`;
   document.getElementById('m-rounds').textContent = `${SIM.specs.hasLauncher ? physState.roundsLeft : 'RECON'} / ${SIM.elev.toFixed(0)}°`;
